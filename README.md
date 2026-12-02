@@ -40,6 +40,10 @@ Les claus web de Firebase (`AIza…`) que surten al codi són públiques per dis
 - **Domini `ttjovescastelldefels.com`:** [PENDENT] titular i data de venciment.
 - **Comptes de botigues (Google Play 25 $ únic / Apple 99 $ any):** només si es publica el Circuit; vegeu `circuit-app/GUIA_PUBLICACIO_STORES.md`.
 
+## Accessos
+
+Només David Garcia (president) té accés a GitHub, Netlify, Meta, Firebase i el domini. Decisió seva (2/12/2026): ningú més hi toca.
+
 ## Normes de treball
 
 - Tot el publicat respecta la Matriu (Bloc D): no exposar menors ni col·lectius adaptats com a reclam, no exagerar.
@@ -54,5 +58,5 @@ Les claus web de Firebase (`AIza…`) que surten al codi són públiques per dis
 
 ## Pendent d'aclarir
 
-- [PENDENT] Qui té accés a Netlify, GitHub, Meta, Firebase i el domini (més d'una persona, per no dependre d'un sol compte).
+- [PENDENT] Titular del domini i data de venciment (vegeu «Què caduca»).
 - [PENDENT] Revisar les regles de Firestore/Storage abans d'activar dades reals a l'app de socis.
