@@ -37,7 +37,7 @@ Les claus web de Firebase (`AIza…`) que surten al codi són públiques per dis
 ## Què caduca / cal renovar
 
 - **Token d'Instagram:** caduca als 60 dies, però l'acció `Renovar token d'Instagram` l'amplia sola el dia 1 de cada mes (i desa el nou valor a `IG_ACCESS_TOKEN`). Renovat l'1/12/2026 → vàlid fins cap a l'1/3/2027. Només cal intervenir si GitHub envia un correu d'error: llavors es regenera a Meta for Developers → app → *API setup with Instagram login* i s'actualitza `IG_ACCESS_TOKEN`.
-- **Domini `ttjovescastelldefels.com`:** titular David Garcia. Venç l'1 de setembre. [PENDENT] comprovar que el contacte ja no és Dani Murga.
+- **Domini `ttjovescastelldefels.com`:** titular David Garcia. Venç l'1 de setembre. Contacte actualitzat a David (ja no Dani Murga).
 - **Comptes de botigues (Google Play 25 $ únic / Apple 99 $ any):** només si es publica el Circuit; vegeu `circuit-app/GUIA_PUBLICACIO_STORES.md`.
 
 ## Accessos
