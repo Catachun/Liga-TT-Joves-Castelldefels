@@ -1,0 +1,19 @@
+# App de captació (Captació TTJ) · https://captacio-ttj.netlify.app
+# Lloc de Netlify: captacio-ttj · Directori base: captacio-app
+# No cal compilar: es publica la carpeta web tal qual.
+# La clau web de Firebase (web/config.js) és pública per disseny; la seguretat la donen les regles de Firestore.
+[build]
+  publish = "web"
+  command = ""
+  [build.environment]
+    SECRETS_SCAN_OMIT_PATHS = "web/config.js"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"

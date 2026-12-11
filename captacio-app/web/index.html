@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Captació TTJ</title>
+  <meta name="theme-color" content="#7B2FBE">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Captació TTJ">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="entrada" class="entrada"></div>
+  <div id="app" class="fora">
+    <header>
+      <div class="brand">CAPTACIÓ <span>TTJ</span></div>
+      <div class="cap-dreta"><button class="ajuda-btn" data-ajuda aria-label="Com funciona">?</button><div id="user" class="usr"></div></div>
+    </header>
+    <main id="main"></main>
+    <nav>
+      <button data-v="inici"><span>🏠</span>Inici</button>
+      <button data-v="buscar"><span>🔍</span>Buscar</button>
+      <button data-v="equip"><span>👥</span>Equip</button>
+      <button data-v="cartera"><span>💼</span>Sponsors</button>
+      <button data-v="mes"><span>☰</span>Més</button>
+    </nav>
+  </div>
+  <div id="mapa" class="mapa"></div>
+  <div id="fitxa" class="fitxa"></div>
+  <div id="sheet" class="sheet"></div>
+  <div id="toast" class="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
