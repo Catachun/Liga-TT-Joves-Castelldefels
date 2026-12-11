@@ -199,7 +199,7 @@ var CONFIG = {
 // ====== GRUPS ======
 // pick: nombre de dies a triar (1, 2, '1-2' o 'all')
 var GROUPS = [
-  {code:'TEC1',name:'Iniciació',place:'Institut Les Marines',desc:'2 dies a la setmana obligatoris',mat:70,quota:46,days:['Dilluns','Dimarts','Dimecres','Dijous'],time:'18:00–19:30',pick:2},
+  {code:'TEC1',name:'Iniciació',place:'Institut Les Marines',desc:'1 o 2 dies a la setmana',mat:70,quota:37,quota2:46,days:['Dilluns','Dimarts','Dimecres','Dijous'],time:'17:45–19:15',pick:'1-2'},
   {code:'TEC2',name:'Tecnificació 2',place:'Institut Josep Lluís Sert',desc:'Dilluns i dijous',mat:70,quota:46,days:['Dilluns','Dijous'],time:'17:45–19:15',pick:'all'},
   {code:'COMP',name:'Competició',place:'Institut Josep Lluís Sert',desc:'Jugadors federats · la Direcció Tècnica confirma l\'assignació',mat:70,quota:52,days:['Dimarts','Dimecres','Divendres'],time:'18:00–20:00',pick:'all'},
   {code:'ADU',name:'Adults',place:'Institut Josep Lluís Sert',desc:'1 o 2 dies a la setmana · 19:30–21:00',mat:70,quota:37,quota2:46,days:['Dilluns','Dimarts','Dimecres','Dijous'],full:['Dilluns','Dijous'],time:'19:30–21:00',pick:'1-2',note:'Dilluns i dijous complets. Nou grup de dimarts i dimecres (8 places).'},
@@ -264,6 +264,7 @@ function feeInfo(){
   var g = sel.group; if(!g) return null;
   var quota = g.quota, tipus = g.code;
   if(g.code==='ADU'){ quota = sel.days.length>=2 ? g.quota2 : g.quota; tipus = sel.days.length>=2 ? 'ADU' : 'ADU(1d)'; }
+  else if(g.quota2){ quota = sel.days.length>=2 ? g.quota2 : g.quota; tipus = sel.days.length>=2 ? g.code : g.code+'(1d)'; }
   return {mat:g.mat, quota:quota, tipus:tipus};
 }
 function daysOk(){

@@ -437,6 +437,10 @@
 "Extraescolar",
 "After-school"
 ],
+"1 o 2 dies a la setmana": [
+"1 o 2 días a la semana",
+"1 or 2 days a week"
+],
 "Iniciació": [
 "Iniciación",
 "Beginners"
