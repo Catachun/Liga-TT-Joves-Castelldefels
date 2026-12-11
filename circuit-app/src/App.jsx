@@ -248,9 +248,12 @@ function LoginScreen({ onLogin, jornadas }) {
     setLoading(true);
     setError("");
     try {
-      const q = query(collection(db, "players"), where("familyEmail", "==", email.trim().toLowerCase()));
-      const snap = await getDocs(q);
-      const members = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const norm = (x) => (x || "").replace(/\s+/g, "").toLowerCase();
+      const want = norm(email);
+      const snap = await getDocs(collection(db, "players"));
+      const members = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((p) => p.active !== false && norm(p.familyEmail) === want);
       setFamilyMembers(members);
       setStep(members.length ? "picker" : "new");
     } catch {
