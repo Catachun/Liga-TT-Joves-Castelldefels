@@ -11,7 +11,7 @@ Tot el que no consta aquí o està marcat **[PENDENT]** s'ha de confirmar abans 
 | **Web del club** | Web pública, inscripció, programes, SEO | `web-ttjovescastelldefels/` (aquest repo) | https://ttjovescastelldefels.com | Netlify (lloc `effulgent-douhua-2febf0`), automàtic a cada push a `main` |
 | **TT Circuit** | Rànquing ELO, jornades, inscripcions al Circuit Obert | `circuit-app/` (aquest repo) | https://circuittt.netlify.app | Netlify (lloc propi) · `npm install && npm run build` |
 | **App de socis / famílies** | Perfil, assistència, avisos, quotes, botiga, estadístiques, còpies | repo **privat** `Catachun/ttj-club-app` | https://beautiful-pithivier-cd1198.netlify.app (adreça que usa el codi de l'app) | Netlify (lloc propi) · `npm install && npm run build` |
-| **App de captació (Captació TTJ)** | Equip de Sponsors: empreses, entitats i escoles, seguiment, dossier i propostes, cartera de sponsors, mapa | `captacio-app/` (aquest repo) | https://captacio-ttj.netlify.app | Netlify (lloc `captacio-ttj`, compte del club), directori base `captacio-app`, sense compilar · Firebase `ttj-captacio` |
+| **App de captació (Captació TTJ)** | Equip de Sponsors: empreses, entitats i escoles, seguiment, dossier i propostes, cartera de sponsors, mapa | repo `Catachun/captacio-ttj` | https://captacio-ttj.netlify.app | Netlify (lloc `captacio-ttj`, compte del club), automàtic a cada push a `main` del seu repo · Firebase `ttj-captacio` |
 | **Automatització d'Instagram** | Publica la cua de posts a @ttjovescastelldefels | `instagram/` + `.github/workflows/` (aquest repo) | — | GitHub Actions |
 | **Preinscripcions → Drive** | Rep el formulari web, desa fila al full i carpeta a Drive | `inscripcions-apps-script/` (aquest repo) | — | Google Apps Script (manual, vegeu `LLEGEIX-ME.md`) |
 
@@ -19,11 +19,12 @@ Tot el que no consta aquí o està marcat **[PENDENT]** s'ha de confirmar abans 
 
 - `Catachun/Liga-TT-Joves-Castelldefels` — web, circuit, Instagram, inscripcions. **Públic** → mai hi van claus ni dades de famílies.
 - `Catachun/ttj-club-app` — app de socis. **Privat.**
+- `Catachun/captacio-ttj` — app de captació (equip de Sponsors).
 
 ## Com es publica
 
 - **Web i circuit:** push a `main` → Netlify actualitza en 1-2 min. No es puja res a mà.
-- **App de captació:** push a `main` → Netlify publica `captacio-app/web` (un cop enllaçat el lloc `captacio-ttj` al repo; fins l'11/12/2026 es publicava a mà amb un zip). Les regles de Firestore (`captacio-app/firestore.rules`) **no** es publiquen soles: es pugen des de Cloud Shell amb el compte del club. L'avís diari (`captacio-app/avis-diari/`) és un Apps Script que s'instal·la a part. Les dades (contactes, seguiment, cartera de sponsors) viuen només a Firebase: mai al repo.
+- **App de captació:** push a `main` del repo `Catachun/captacio-ttj` → Netlify (enllaçat l'11/12/2026; abans es publicava a mà amb un zip). Les regles de Firestore **no** es publiquen soles: es pugen des de Cloud Shell amb el compte del club. L'avís diari és un Apps Script que s'instal·la a part. Les dades (contactes, seguiment, cartera de sponsors) viuen només a Firebase: mai al repo.
 - **Instagram:** afegir un `.json` a `instagram/queue/` amb `"ready": true` i fer push → l'acció `Publicar a Instagram` el publica i el marca com a publicat. Marc de patrocinadors: `instagram/compose.py` i `instagram/template/`. Usuaris dels patrocinadors: `instagram/sponsors.json`.
 - **App de socis:** push al seu repo → Netlify. Les funcions de `netlify/functions/` inclouen tasques programades (còpies, estadístiques, recordatoris, vigilant); no es toquen sense revisar l'horari.
 

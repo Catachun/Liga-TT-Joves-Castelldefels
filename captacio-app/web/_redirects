@@ -1,3 +1,0 @@
-# El login de Google (Firebase Auth) es serveix des del mateix domini de l'app
-/__/auth/*      https://ttj-captacio.firebaseapp.com/__/auth/:splat      200
-/__/firebase/*  https://ttj-captacio.firebaseapp.com/__/firebase/:splat  200
