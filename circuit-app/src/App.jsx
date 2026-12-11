@@ -1787,6 +1787,7 @@ function PerfilTab({ player, players, onLogout, onUpdate }) {
   const [hand, setHand] = useState(player.hand || player.ma || "dreta");
   const [style, setStyle] = useState(player.style || player.estil || "allround");
   const [nickname, setNickname] = useState(player.nickname || "");
+  const [emailEdit, setEmailEdit] = useState(player.familyEmail || "");
 
   const div = divisionFor(player.elo || ELO_START);
   const badges = player.earnedBadges || [];
@@ -1795,8 +1796,14 @@ function PerfilTab({ player, players, onLogout, onUpdate }) {
     try {
       const nick = nickname.replace(/["“”]/g, "").trim().slice(0, 20);
       setNickname(nick);
-      await updateDoc(doc(db, "players", player.id), { club, hand, style, nickname: nick });
-      onUpdate({ ...player, club, hand, style, nickname: nick });
+      const em = emailEdit.replace(/\s+/g, "").toLowerCase();
+      if (em && !/^[^@]+@[^@]+\.[^@]+$/.test(em)) {
+        alert("El correu no és vàlid.");
+        return;
+      }
+      const upd = { club, hand, style, nickname: nick, ...(em ? { familyEmail: em } : {}) };
+      await updateDoc(doc(db, "players", player.id), upd);
+      onUpdate({ ...player, ...upd });
     } catch {
       alert(t("err_saveinfo"));
     }
@@ -1856,6 +1863,8 @@ function PerfilTab({ player, players, onLogout, onUpdate }) {
 
       <div className="playerinfo-box">
         <h4>{t("playerinfo_title")}</h4>
+        <label>Correu (el que fas servir per entrar)</label>
+        <input type="email" value={emailEdit} onChange={(e) => setEmailEdit(e.target.value)} />
         <label>{t("playerinfo_nick")}</label>
         <input value={nickname} maxLength={20} placeholder={t("playerinfo_nick_ph")} onChange={(e) => setNickname(e.target.value)} />
         <label>{t("playerinfo_club")}</label>
