@@ -437,9 +437,13 @@
 "Extraescolar",
 "After-school"
 ],
-"Iniciació · Tecnificació 1": [
-"Iniciación · Tecnificación 1",
-"Beginners · Development 1"
+"Iniciació": [
+"Iniciación",
+"Beginners"
+],
+"Grup obert · busquem participants": [
+"Grupo abierto · buscamos participantes",
+"Open group · we are looking for participants"
 ],
 "Tecnificació 2": [
 "Tecnificación 2",
