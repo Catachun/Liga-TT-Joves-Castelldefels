@@ -386,7 +386,7 @@ export function generateSwissRound(playerIds, ratings = {}, played = []) {
     const parts = k.split("-");
     if (parts.length === 2 && (parts[0] === "" || parts[1] === "")) hadBye.add(parts[0] || parts[1]);
   });
-  const pool = [...playerIds].sort((a, b) => (ratings[b] ?? 0) - (ratings[a] ?? 0));
+  const pool = [...new Set(playerIds)].sort((a, b) => (ratings[b] ?? 0) - (ratings[a] ?? 0));
   const matches = [];
   if (pool.length % 2) {
     // bye: lowest-ranked player who has not had one yet (else lowest-ranked)

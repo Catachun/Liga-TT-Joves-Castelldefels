@@ -945,7 +945,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     if (!window.confirm(`Format: ${format === "suis" ? "Sistema suís" : format === "nivellats" ? "Grups nivellats" : `${groupsChosen} grup(s) + Quadre Or/Plata`}\nPartits al millor de ${bestOfChosen} sets\n\nConfirmes? (després no es pot tornar enrere)`)) return;
     setBusy(true);
     const jref = doc(db, "jornadas", jornada.id);
-    const ids = participants.map((p) => p.playerId);
+    const ids = [...new Set(participants.map((p) => p.playerId))];
     const ratings = {};
     ids.forEach((id) => (ratings[id] = seedAdj[id] ?? (playerById(id)?.elo || ELO_START)));
     const famOf = {};
