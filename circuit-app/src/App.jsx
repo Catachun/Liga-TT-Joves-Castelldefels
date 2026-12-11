@@ -847,6 +847,9 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const [bestOfSel, setBestOfSel] = useState(null); // null = follow the recommendation
   const [groupsSel, setGroupsSel] = useState(null);
   const [seedAdj, setSeedAdj] = useState({}); // manual level for the draw {playerId: number}
+  const [pickOpen, setPickOpen] = useState(false);
+  const [pickSel, setPickSel] = useState({});
+  const [pickQ, setPickQ] = useState("");
   const bestOfChosen = bestOfSel ?? rec.bestOf;
   const groupsChosen = groupsSel ?? rec.numGroups;
 
@@ -906,6 +909,28 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     if (!entry) return;
     await updateDoc(jref, { participants: arrayRemove(entry) });
     await updateDoc(jref, { participants: arrayUnion({ ...entry, paid: true }) });
+  };
+
+  const addSelected = async () => {
+    const ids = Object.keys(pickSel).filter((id) => pickSel[id]);
+    const room = MAX_PARTICIPANTS - participants.length;
+    if (!ids.length) return;
+    if (ids.length > room) {
+      alert(`Només hi caben ${room} jugadors més (màxim ${MAX_PARTICIPANTS}).`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const now = Date.now();
+      await updateDoc(doc(db, "jornadas", jornada.id), {
+        participants: arrayUnion(...ids.map((id, i) => ({ playerId: id, confirmed: true, paid: false, joinedAt: now + i, addedByAdmin: true }))),
+      });
+      setPickSel({});
+      setPickOpen(false);
+    } catch (e) {
+      alert("No s'han pogut afegir: " + (e?.message || e));
+    }
+    setBusy(false);
   };
 
   const removeParticipant = async (playerId) => {
@@ -1157,6 +1182,44 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
                 {jornada.isTest ? t("join_btn_free") : t("join_btn")}
               </button>
             )
+          )}
+
+          {(admin?.type === "master" || admin?.type === "venue") && (
+            <div className="admin-pick">
+              <button className="secondary" onClick={() => setPickOpen((v) => !v)}>
+                {pickOpen ? "Tancar selecció" : "➕ Apuntar jugadors (triar-los jo)"}
+              </button>
+              {pickOpen && (() => {
+                const inIds = new Set([...participants, ...waitlist].map((x) => x.playerId));
+                const q = pickQ.trim().toLowerCase();
+                const list = players
+                  .filter((p) => p.active !== false && !inIds.has(p.id))
+                  .filter((p) => !q || (p.name || "").toLowerCase().includes(q))
+                  .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+                const n = Object.values(pickSel).filter(Boolean).length;
+                return (
+                  <div className="pick-box">
+                    <input value={pickQ} onChange={(e) => setPickQ(e.target.value)} placeholder="Cerca per nom…" />
+                    <ul className="pick-list">
+                      {list.map((p) => (
+                        <li key={p.id}>
+                          <label className="checkbox-line">
+                            <input
+                              type="checkbox"
+                              checked={!!pickSel[p.id]}
+                              onChange={(e) => setPickSel((s) => ({ ...s, [p.id]: e.target.checked }))}
+                            />
+                            {p.name}
+                          </label>
+                        </li>
+                      ))}
+                      {list.length === 0 && <li className="hint">Cap jugador disponible.</li>}
+                    </ul>
+                    <button disabled={busy || n === 0} onClick={addSelected}>Afegir {n} seleccionat{n === 1 ? "" : "s"}</button>
+                  </div>
+                );
+              })()}
+            </div>
           )}
 
           <ul className="participant-list">

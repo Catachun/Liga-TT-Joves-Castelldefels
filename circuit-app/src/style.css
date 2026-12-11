@@ -188,3 +188,9 @@
 .phase-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .phase-tabs button{flex:1;min-width:80px;padding:8px 10px;border-radius:999px;background:#26212b;color:var(--text);border:1px solid #3a3442;font-size:13px;font-weight:700}
 .phase-tabs button.active{background:#F5C518;color:#111;border-color:#F5C518}
+
+.admin-pick { margin: 10px 0; }
+.pick-box { border: 1px solid #ddd; border-radius: 10px; padding: 10px; margin-top: 8px; }
+.pick-box input[type="text"], .pick-box > input { width: 100%; margin-bottom: 8px; }
+.pick-list { list-style: none; padding: 0; margin: 0 0 10px; max-height: 320px; overflow-y: auto; }
+.pick-list li { padding: 6px 2px; border-bottom: 1px solid #eee; }
