@@ -296,6 +296,16 @@ function LoginScreen({ onLogin, jornadas }) {
     setLoading(true);
     setError("");
     try {
+      // warn if someone with the same name already exists (avoid duplicate profiles)
+      const normN = (x) => (x || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const allSnap = await getDocs(collection(db, "players"));
+      const same = allSnap.docs.map((d) => d.data()).filter((p) => p.active !== false && normN(p.name) === normN(name));
+      if (same.length) {
+        const mask = (e) => { const [u, d] = (e || "").split("@"); return u ? `${u[0]}***@${d || ""}` : "—"; };
+        const list = same.map((p) => mask(p.familyEmail)).join(", ");
+        const keepGoing = window.confirm(`Ja hi ha un jugador que es diu «${name.trim()}» (correu: ${list}).\n\nSi és el teu perfil, prem CANCEL·LAR i entra amb aquest correu (a «Ja tinc perfil»).\n\nPrem ACCEPTAR només si és una persona diferent amb el mateix nom.`);
+        if (!keepGoing) { setLoading(false); return; }
+      }
       const selfieUrl = selfie ? await shrinkDataUrl(selfie) : null;
       const newPlayer = {
         name: name.trim(),
@@ -547,6 +557,10 @@ function RankingTab({ players, jornadas = [] }) {
     return true;
   });
 
+  const hasPlayed = (p) => (p.played || 0) > 0 || p.delta != null;
+  const rankedList = filtered.filter(hasPlayed);
+  const unrankedList = filtered.filter((p) => !hasPlayed(p));
+
   const stats = {
     players: active.length,
     matches: active.reduce((s, p) => s + (p.played || 0), 0) / 2,
@@ -608,7 +622,7 @@ function RankingTab({ players, jornadas = [] }) {
         <p className="empty">{active.length ? t("no_match_filter") : t("no_players")}</p>
       ) : (
         <ol className="ranking-list">
-          {filtered.map((p, i) => {
+          {rankedList.map((p, i) => {
             const div = divisionFor(p.elo || ELO_START);
             return (
               <li key={p.id} className="ranking-row" style={{ cursor: "pointer" }} onClick={() => setViewId(p.id)}>
@@ -621,6 +635,22 @@ function RankingTab({ players, jornadas = [] }) {
             );
           })}
         </ol>
+      )}
+
+      {unrankedList.length > 0 && (
+        <details className="unranked">
+          <summary>{unrankedList.length} jugadors encara sense partits oficials (no puntuen al rànquing)</summary>
+          <ul className="ranking-list unranked-list">
+            {unrankedList.map((p) => (
+              <li key={p.id} className="ranking-row" style={{ cursor: "pointer" }} onClick={() => setViewId(p.id)}>
+                <span className="pos">–</span>
+                <SafeImg src={p.selfieUrl || p.photoURL} name={p.name} className="avatar" />
+                <span className="name">{p.name}{p.nickname ? <span className="nick"> "{p.nickname}"</span> : null}</span>
+                <span className="elo">{Math.round(p.elo || ELO_START)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {viewId && (() => {
@@ -1067,22 +1097,27 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     if (jornada.status === "tancada") return;
     setBusy(true);
     try {
-      const podium = computePodium(jornada) || null;
-      const batch = writeBatch(db);
-      let mvp = null, mvpGain = 0;
-      if (!jornada.isTest) {
-        const res = applyJornadaResults(jornada, players);
-        mvp = res.mvp; mvpGain = res.mvpGain;
-        Object.entries(res.updates).forEach(([id, fields]) => {
-          batch.update(doc(db, "players", id), fields);
-        });
-      }
-      const jUpdate = { status: "tancada", closedAt: serverTimestamp() };
-      if (!jornada.isTest) {
-        jUpdate.podium = { ...(podium || {}), ...(mvp ? { mvp, mvpGain } : {}) };
-      }
-      batch.update(doc(db, "jornadas", jornada.id), jUpdate);
-      await batch.commit();
+      // transaction: if another device closed the jornada first, nothing is applied twice
+      const jref = doc(db, "jornadas", jornada.id);
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(jref);
+        const fresh = { id: jornada.id, ...snap.data() };
+        if (fresh.status === "tancada") return;
+        const podium = computePodium(fresh) || null;
+        let mvp = null, mvpGain = 0;
+        if (!fresh.isTest) {
+          const res = applyJornadaResults(fresh, players);
+          mvp = res.mvp; mvpGain = res.mvpGain;
+          Object.entries(res.updates).forEach(([id, fields]) => {
+            tx.update(doc(db, "players", id), fields);
+          });
+        }
+        const jUpdate = { status: "tancada", closedAt: serverTimestamp() };
+        if (!fresh.isTest) {
+          jUpdate.podium = { ...(podium || {}), ...(mvp ? { mvp, mvpGain } : {}) };
+        }
+        tx.update(jref, jUpdate);
+      });
     } catch (e) {
       alert("No s'ha pogut tancar la jornada: " + (e?.message || e));
     }
@@ -1481,6 +1516,11 @@ function SwissView({ jornada, players, admin, player, bestOf, onSaveResult, onCl
     });
   };
 
+  const undoLastRound = async () => {
+    if (!window.confirm("Esborrar l'última ronda? Es podrà tornar a generar.")) return;
+    await updateDoc(doc(db, "jornadas", jornada.id), { swissRounds: rounds.slice(0, -1) });
+  };
+
   return (
     <div className="swiss-view">
       <SwissTable jornada={jornada} players={players} />
@@ -1512,33 +1552,44 @@ function SwissView({ jornada, players, admin, player, bestOf, onSaveResult, onCl
           <button onClick={onClose}>{t("close_jornada")}</button>
         </>
       )}
+      {staff && rounds.length > 1 && last && !last.matches.some((m) => m.done && !m.bye) && (
+        <p className="hint small">
+          <button className="secondary small" onClick={undoLastRound}>↩︎ Desfer l'última ronda (encara no s'ha jugat cap partit)</button>
+        </p>
+      )}
     </div>
   );
 }
 
 function SwissTable({ jornada, players }) {
+  const { lang } = useLang();
+  const L = {
+    ca: { h: "Classificació", p: "Jugador", s: "Sets", n: "Empat a victòries: primer l'enfrontament directe, després diferència de sets i de punts. 💤 = ha descansat una ronda (compta com a victòria)." },
+    es: { h: "Clasificación", p: "Jugador", s: "Sets", n: "Empate a victorias: primero el cara a cara, luego diferencia de sets y de puntos. 💤 = ha descansado una ronda (cuenta como victoria)." },
+    en: { h: "Standings", p: "Player", s: "Sets", n: "Ties on wins: head-to-head first, then set and point difference. 💤 = had a bye (counts as a win)." },
+  }[lang] || {};
   const rows = swissStandings(jornada);
   const nameOf = (id) => players.find((p) => p.id === id)?.name || "?";
   if (!rows.length) return null;
   return (
     <div className="group-card swiss-table">
-      <h4>Classificació</h4>
+      <h4>{L.h}</h4>
       <table className="standings-table">
         <thead>
-          <tr><th>#</th><th>Jugador</th><th>V-D</th><th>Sets</th></tr>
+          <tr><th>#</th><th>{L.p}</th><th>V-D</th><th>{L.s}</th></tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.playerId}>
               <td>{i + 1}</td>
-              <td>{nameOf(r.playerId)}{r.byes ? <small title="Ha descansat"> 💤</small> : null}</td>
+              <td>{nameOf(r.playerId)}{r.byes ? <small> 💤</small> : null}</td>
               <td>{r.wins}-{r.losses}</td>
               <td>{r.setsWon}-{r.setsLost}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="hint small">Empat a victòries: primer l'enfrontament directe, després diferència de sets i de punts. 💤 = ha descansat una ronda (compta com a victòria).</p>
+      <p className="hint small">{L.n}</p>
     </div>
   );
 }
@@ -2447,6 +2498,11 @@ function AppShell() {
   const { jornadas, loading: jornadasLoading, loadHistoric } = useJornadas();
 
   const liveePlayer = player ? players.find((p) => p.id === player.id) || player : null;
+
+  // if the profile was deleted or merged by the admin, drop the stale local copy
+  useEffect(() => {
+    if (!playersLoading && player && players.length > 0 && !players.some((p) => p.id === player.id)) setPlayer(null);
+  }, [playersLoading, players, player]);
 
   if (playersLoading && jornadasLoading) {
     return <div className="loading-screen">{t("loading")}</div>;
