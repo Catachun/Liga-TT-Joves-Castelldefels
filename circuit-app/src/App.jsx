@@ -2131,7 +2131,7 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
         <p>{t("pm_desc", { n: players.length })}</p>
         <ul>
           {players.map((p) => (
-            <PlayerManageRow key={p.id} player={p} onImpersonate={onImpersonate} />
+            <PlayerManageRow key={p.id} player={p} players={players} onImpersonate={onImpersonate} />
           ))}
         </ul>
       </div>
@@ -2147,8 +2147,12 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
   );
 }
 
-function PlayerManageRow({ player, onImpersonate }) {
+function PlayerManageRow({ player, players = [], onImpersonate }) {
   const { t } = useLang();
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [keepId, setKeepId] = useState("");
+  const [useMyEmail, setUseMyEmail] = useState(false);
+  const [mergeBusy, setMergeBusy] = useState(false);
   const [editingFed, setEditingFed] = useState(false);
   const [fedNum, setFedNum] = useState(player.federatNumber || "");
 
@@ -2169,6 +2173,55 @@ function PlayerManageRow({ player, onImpersonate }) {
       federationRequestStatus: fedNum.trim() ? "confirmed" : player.federationRequestStatus || null,
     });
     setEditingFed(false);
+  };
+
+  // Fusiona aquest perfil (duplicat) dins d'un altre (el que es queda) i l'esborra.
+  const mergeInto = async () => {
+    const keeper = players.find((x) => x.id === keepId);
+    if (!keeper || keeper.id === player.id) return;
+    const lost = player.played || 0;
+    const msg = `Fusionar "${player.name}" (${player.familyEmail || "sense correu"}) DINS DE "${keeper.name}" (${keeper.familyEmail || "sense correu"}).\n\n` +
+      `Es queda: ${keeper.name} (${Math.round(keeper.elo || ELO_START)} ELO, ${keeper.played || 0} partits).\n` +
+      `S'esborra: ${player.name} (${player.familyEmail || "sense correu"}${lost ? `, ${lost} partits que es perdran` : ""}).\n` +
+      (useMyEmail ? `El correu del perfil que es queda passarà a ser ${player.familyEmail}.\n` : "") +
+      `\nAixò NO es pot desfer. Continuar?`;
+    if (!window.confirm(msg)) return;
+    setMergeBusy(true);
+    try {
+      const swap = (v) => {
+        if (v === player.id) return keeper.id;
+        if (Array.isArray(v)) return v.map(swap);
+        if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = swap(v[k]); return o; }
+        return v;
+      };
+      const dedupe = (arr) => {
+        const seen = new Set();
+        return (arr || []).filter((x) => { if (!x || seen.has(x.playerId)) return false; seen.add(x.playerId); return true; });
+      };
+      const snap = await getDocs(collection(db, "jornadas"));
+      for (const d of snap.docs) {
+        const data = d.data();
+        const upd = {};
+        for (const f of ["participants", "waitlist", "groups", "groupsR2", "swissRounds", "bracketGold", "bracketSilver", "podium"]) {
+          if (data[f] === undefined || data[f] === null) continue;
+          if (JSON.stringify(data[f]).includes(player.id)) upd[f] = swap(data[f]);
+        }
+        if (upd.participants) upd.participants = dedupe(upd.participants);
+        if (upd.waitlist) upd.waitlist = dedupe(upd.waitlist);
+        if (Object.keys(upd).length) await updateDoc(d.ref, upd);
+      }
+      const fill = {};
+      if (!keeper.selfieUrl && player.selfieUrl) fill.selfieUrl = player.selfieUrl;
+      if (!keeper.federatNumber && player.federatNumber) { fill.federatNumber = player.federatNumber; fill.federat = true; }
+      if (!keeper.club && player.club) fill.club = player.club;
+      if (!keeper.nickname && player.nickname) fill.nickname = player.nickname;
+      if (useMyEmail && player.familyEmail) fill.familyEmail = player.familyEmail.trim().toLowerCase();
+      if (Object.keys(fill).length) await updateDoc(doc(db, "players", keeper.id), fill);
+      await deleteDoc(doc(db, "players", player.id));
+    } catch (e) {
+      alert("No s'ha pogut fusionar: " + (e?.message || e));
+      setMergeBusy(false);
+    }
   };
 
   const deletePlayer = async () => {
@@ -2208,6 +2261,28 @@ function PlayerManageRow({ player, onImpersonate }) {
         <button className="secondary small" onClick={() => setEditingFed(true)}>
           {player.federat ? `#${player.federatNumber}` : t("reg_federat_label")}
         </button>
+      )}
+      <button className="secondary small" onClick={() => setMergeOpen((v) => !v)}>Fusionar</button>
+      {mergeOpen && (
+        <div className="merge-box">
+          <p className="hint small">Aquest perfil ({player.name}) s'esborrarà i tot passarà al perfil que triïs aquí:</p>
+          <select value={keepId} onChange={(e) => setKeepId(e.target.value)}>
+            <option value="">— tria el perfil que es queda —</option>
+            {players
+              .filter((x) => x.id !== player.id)
+              .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+              .map((x) => (
+                <option key={x.id} value={x.id}>{x.name} · {x.familyEmail || "sense correu"} · {x.played || 0} partits</option>
+              ))}
+          </select>
+          <label className="checkbox-line">
+            <input type="checkbox" checked={useMyEmail} onChange={(e) => setUseMyEmail(e.target.checked)} />
+            Posar el correu d'aquest perfil ({player.familyEmail || "—"}) al que es queda
+          </label>
+          <button className="danger small" disabled={!keepId || mergeBusy} onClick={mergeInto}>
+            {mergeBusy ? "Fusionant…" : "Fusionar i esborrar aquest"}
+          </button>
+        </div>
       )}
       <button className="danger small" onClick={deletePlayer}>
         {t("pm_delete")}
