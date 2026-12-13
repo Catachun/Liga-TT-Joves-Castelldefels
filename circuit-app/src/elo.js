@@ -166,11 +166,12 @@ function matchPoints(m) {
   return [a, b];
 }
 
-function tally(ids, matches) {
+function tally(ids, matches, byeWins = false) {
   const stats = {};
   ids.forEach((id) => { stats[id] = { playerId: id, wins: 0, losses: 0, setsWon: 0, setsLost: 0, pointsFor: 0, pointsAgainst: 0 }; });
   matches.forEach((m) => {
-    if (!m.done || m.bye || m.s1 == null || m.s2 == null) return;
+    if (m.bye) { if (byeWins && m.p1 && stats[m.p1]) { stats[m.p1].wins++; stats[m.p1].byes = (stats[m.p1].byes || 0) + 1; } return; }
+    if (!m.done || m.s1 == null || m.s2 == null) return;
     if (!stats[m.p1] || !stats[m.p2]) return;
     const [pa, pb] = matchPoints(m);
     const w = m.s1 > m.s2 ? m.p1 : m.p2;
@@ -261,10 +262,10 @@ export function scheduleGroups(groups, tables = 4) {
   return scheduleCore(groups, tables);
 }
 
-export function groupStandings(group) {
+export function groupStandings(group, opts = {}) {
   const ids = group.players || [];
   const matches = group.matches || [];
-  const overall = tally(ids, matches);
+  const overall = tally(ids, matches, !!opts.byeWins);
   const rows = Object.values(overall).sort((x, y) => y.wins - x.wins);
   const out = [];
   let i = 0;
@@ -504,19 +505,20 @@ function bracketPodium(bracket) {
   return { first, second, third: losers[0]?.id || null };
 }
 
+// Classificació del sistema suís: victòries (el descans compta com a victòria), després
+// enfrontament directe entre empatats, diferència de sets i de punts.
+export function swissStandings(jornada) {
+  const matches = (jornada.swissRounds || []).flatMap((r) => r.matches || []);
+  const ids = [...new Set([...(jornada.participants || []).map((p) => p.playerId), ...matches.flatMap((m) => [m.p1, m.p2]).filter(Boolean)])];
+  return groupStandings({ players: ids, matches }, { byeWins: true });
+}
+
 export function computePodium(jornada) {
   if (jornada.format === "nivellats") return null;
   if (jornada.format === "suis") {
-    const wins = {};
-    (jornada.swissRounds || []).forEach((r) => (r.matches || []).forEach((m) => {
-      if (m.p1 && wins[m.p1] == null) wins[m.p1] = 0;
-      if (m.p2 && wins[m.p2] == null) wins[m.p2] = 0;
-      if (m.done && m.s1 != null && m.s2 != null && m.s1 !== m.s2) wins[m.s1 > m.s2 ? m.p1 : m.p2]++;
-      else if (m.bye) wins[m.p1]++;
-    }));
-    const sorted = Object.entries(wins).sort((a, b) => b[1] - a[1]).map(([id]) => id);
-    if (!sorted.length) return null;
-    return { gold: { first: sorted[0] || null, second: sorted[1] || null, third: sorted[2] || null } };
+    const st = swissStandings(jornada);
+    if (!st.length) return null;
+    return { gold: { first: st[0]?.playerId || null, second: st[1]?.playerId || null, third: st[2]?.playerId || null } };
   }
   const gold = bracketPodium(jornada.bracketGold);
   return gold ? { gold } : null;

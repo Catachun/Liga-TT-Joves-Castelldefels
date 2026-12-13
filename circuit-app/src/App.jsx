@@ -34,6 +34,7 @@ import {
   makeGroups,
   roundRobin,
   groupStandings,
+  swissStandings,
   groupComplete,
   buildLevelGroups,
   buildBracket,
@@ -840,7 +841,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     (jornada.groupsR2 || []).length > 0 && "grups2",
     (jornada.swissRounds || []).length > 0 && "suis",
     jornada.bracketGold && "quadres",
-    jornada.status === "tancada" && jornada.podium && "final",
+    jornada.status === "tancada" && (jornada.podium || computePodium(jornada)) && "final",
   ].filter(Boolean);
   const activePhase = { grups: "grups", grups_r1: "grups", grups_r2: "grups2", suis: "suis", eliminatories: "quadres", tancada: "final" }[jornada.status];
   const view = phaseSel && phases.includes(phaseSel) ? phaseSel : activePhase;
@@ -1363,7 +1364,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
           <button className="secondary small" disabled={busy} onClick={recalcClosedJornada}>♻️ Recalcular ELO d'aquesta jornada (regles noves)</button>
         </p>
       )}
-      {view === "final" && jornada.status === "tancada" && jornada.podium && (
+      {view === "final" && jornada.status === "tancada" && (jornada.podium || computePodium(jornada)) && (
         <PodiumView jornada={jornada} players={players} />
       )}
 
@@ -1482,6 +1483,7 @@ function SwissView({ jornada, players, admin, player, bestOf, onSaveResult, onCl
 
   return (
     <div className="swiss-view">
+      <SwissTable jornada={jornada} players={players} />
       {rounds.map((r) => (
         <div key={r.round} className="round-card">
           <h4>{t("round_label", { n: r.round })}</h4>
@@ -1510,6 +1512,33 @@ function SwissView({ jornada, players, admin, player, bestOf, onSaveResult, onCl
           <button onClick={onClose}>{t("close_jornada")}</button>
         </>
       )}
+    </div>
+  );
+}
+
+function SwissTable({ jornada, players }) {
+  const rows = swissStandings(jornada);
+  const nameOf = (id) => players.find((p) => p.id === id)?.name || "?";
+  if (!rows.length) return null;
+  return (
+    <div className="group-card swiss-table">
+      <h4>Classificació</h4>
+      <table className="standings-table">
+        <thead>
+          <tr><th>#</th><th>Jugador</th><th>V-D</th><th>Sets</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.playerId}>
+              <td>{i + 1}</td>
+              <td>{nameOf(r.playerId)}{r.byes ? <small title="Ha descansat"> 💤</small> : null}</td>
+              <td>{r.wins}-{r.losses}</td>
+              <td>{r.setsWon}-{r.setsLost}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint small">Empat a victòries: primer l'enfrontament directe, després diferència de sets i de punts. 💤 = ha descansat una ronda (compta com a victòria).</p>
     </div>
   );
 }
@@ -1693,10 +1722,11 @@ function ResultEditor({ onSave, names, confirmEntry, bestOf = 5 }) {
 function PodiumView({ jornada, players }) {
   const { t } = useLang();
   const playerById = (id) => players.find((p) => p.id === id);
-  const podium = jornada.podium || {};
+  const podium = jornada.podium || computePodium(jornada) || {};
   return (
     <div className="podium-view">
       <h3>{t("podium_title")}</h3>
+      {jornada.isTest && <p className="hint small">Jornada de prova: no ha canviat l'ELO ni el rànquing.</p>}
       <p>{t("podium_done")}</p>
       {podium.gold && (
         <ol className="podium-list">
@@ -1705,6 +1735,7 @@ function PodiumView({ jornada, players }) {
           ))}
         </ol>
       )}
+      {jornada.format === "suis" && <SwissTable jornada={jornada} players={players} />}
       {podium.mvp && (
         <p className="mvp">{t("mvp_title")}: {t("mvp_line", { name: playerById(podium.mvp)?.name || "", gain: podium.mvpGain || 0 })}</p>
       )}
