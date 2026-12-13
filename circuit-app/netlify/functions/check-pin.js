@@ -10,6 +10,7 @@
 // POST {"pin":"..."}  ->  {"type":"master"} | {"type":"referee"}
 //                      |  {"type":"venue","venueKey":"joves"} | {"type":null}
 const crypto = require("crypto");
+const { sign } = require("../lib/auth");
 
 function same(a, b) {
   if (!a || !b) return false;
@@ -54,6 +55,10 @@ exports.handler = async (event) => {
       if (same(pin, vp)) { result = { type: "venue", venueKey }; break; }
     }
   }
-  if (!result.type) await new Promise((r) => setTimeout(r, 600)); // slow down brute force
-  return json(200, result);
+  if (!result.type) {
+    await new Promise((r) => setTimeout(r, 600)); // slow down brute force
+    return json(200, result);
+  }
+  const token = sign(result);
+  return json(200, token ? { ...result, token } : result);
 };

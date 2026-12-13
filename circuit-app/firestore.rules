@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- PLAYERS ----
+    match /players/{playerId} {
+      allow read: if true;
+
+      // anyone can create their own profile, but only with the starting values
+      allow create: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.elo == 500
+        && request.resource.data.peakElo == 500
+        && request.resource.data.played == 0
+        && request.resource.data.wins == 0
+        && request.resource.data.losses == 0
+        && request.resource.data.matchHistory.size() == 0
+        && request.resource.data.earnedBadges.size() == 0;
+
+      // a player (or parent) can only edit the personal fields; ELO, results, badges,
+      // active flag and federation data change only through the server (admin-write)
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['name', 'nickname', 'club', 'hand', 'style', 'selfieUrl', 'photoURL', 'consent', 'familyEmail']);
+
+      allow delete: if false;
+    }
+
+    // ---- JORNADAS ----
+    match /jornadas/{jornadaId} {
+      allow read: if true;
+
+      // creating/deleting a jornada and changing its phase (status, format, closing...) is server-only
+      allow create: if false;
+      allow delete: if false;
+
+      // players and referees can sign up / leave and enter match results
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['participants', 'waitlist', 'groups', 'groupsR2', 'swissRounds', 'bracketGold', 'bracketSilver', 'bestOf']);
+    }
+
+    // anything else is closed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

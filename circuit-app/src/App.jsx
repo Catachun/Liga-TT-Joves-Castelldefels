@@ -22,6 +22,7 @@ import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
 import { useLang, LangProvider } from "./i18n";
 import { getFaq, FAQ_TITLE } from "./faq";
+import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
 import { MAX_PARTICIPANTS, MAX_WAITLIST, VENUES, JORNADA_PRICE, TABLES_AVAILABLE, AFI_LICENSE_PRICE, JOTFORM_FEDERATION_URL, resolvePin, scheduleForDate } from "./config";
 import {
   ELO_START,
@@ -766,18 +767,22 @@ function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
     if (!name.trim() || !date) return;
     if (isTest && !window.confirm(t("confirm_test_jornada"))) return;
     const schedule = scheduleForDate(date);
-    await addDoc(collection(db, "jornadas"), {
-      name: name.trim(),
-      date,
-      venueKey: venue,
-      isTest,
-      isFinal,
-      status: "inscripcio",
-      schedule,
-      participants: [],
-      waitlist: [],
-      createdAt: serverTimestamp(),
-    });
+    try {
+      await adminWrite(admin, [opAdd("jornadas", {
+        name: name.trim(),
+        date,
+        venueKey: venue,
+        isTest,
+        isFinal,
+        status: "inscripcio",
+        schedule,
+        participants: [],
+        waitlist: [],
+      }, { ts: ["createdAt"] })]);
+    } catch (e) {
+      alert("No s'ha pogut crear: " + (e?.message || e));
+      return;
+    }
     setNewForm(false);
     setName("");
     setDate("");
@@ -993,20 +998,20 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
         matches: roundRobin(g),
       }));
       scheduleGroups(groupsData, TABLES_AVAILABLE);
-      await updateDoc(jref, {
+      await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
         format,
         bestOf: bestOfChosen,
         status: format === "nivellats" ? "grups_r1" : "grups",
         groups: groupsData,
-      });
+      })]);
     } else if (format === "suis") {
       const round1 = generateSwissRound(ids, ratings, []);
-      await updateDoc(jref, {
+      await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
         format: "suis",
         bestOf: bestOfChosen,
         status: "suis",
         swissRounds: [{ round: 1, matches: round1 }],
-      });
+      })]);
     }
     setBusy(false);
   };
@@ -1037,9 +1042,11 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       || (jornada.swissRounds || []).some((r) => (r.matches || []).some((m) => m.done));
     if (played) { alert("Ja hi ha partits jugats: no es pot desfer el torneig."); return; }
     if (!window.confirm("Desfer el torneig? S'esborren els grups i els quadres i la jornada torna a inscripcions. Els inscrits i els pagaments es mantenen.")) return;
-    await updateDoc(doc(db, "jornadas", jornada.id), {
-      status: "inscripcio", format: null, groups: [], groupsR2: [], swissRounds: [], bracketGold: null, bracketSilver: null,
-    });
+    try {
+      await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
+        status: "inscripcio", format: null, groups: [], groupsR2: [], swissRounds: [], bracketGold: null, bracketSilver: null,
+      })]);
+    } catch (e) { alert(e?.message || e); }
   };
 
   const rescheduleGroups = async () => {
@@ -1060,10 +1067,9 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       matches: roundRobin(g),
     }));
     scheduleGroups(groupsR2, TABLES_AVAILABLE);
-    await updateDoc(doc(db, "jornadas", jornada.id), {
-      status: "grups_r2",
-      groupsR2,
-    });
+    try {
+      await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, { status: "grups_r2", groupsR2 })]);
+    } catch (e) { alert(e?.message || e); }
   };
 
   const generateBrackets = async () => {
@@ -1085,11 +1091,13 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
         (r < Math.ceil(s.length / 2) ? gold : silver).push(s[r].playerId);
       });
     }
-    await updateDoc(doc(db, "jornadas", jornada.id), {
-      status: "eliminatories",
-      bracketGold: buildBracket(gold),
-      bracketSilver: buildBracket(silver) || null,
-    });
+    try {
+      await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
+        status: "eliminatories",
+        bracketGold: buildBracket(gold),
+        bracketSilver: buildBracket(silver) || null,
+      })]);
+    } catch (e) { alert(e?.message || e); }
   };
 
   const closeJornada = async () => {
@@ -1097,27 +1105,19 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     if (jornada.status === "tancada") return;
     setBusy(true);
     try {
-      // transaction: if another device closed the jornada first, nothing is applied twice
-      const jref = doc(db, "jornadas", jornada.id);
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(jref);
-        const fresh = { id: jornada.id, ...snap.data() };
-        if (fresh.status === "tancada") return;
-        const podium = computePodium(fresh) || null;
-        let mvp = null, mvpGain = 0;
-        if (!fresh.isTest) {
-          const res = applyJornadaResults(fresh, players);
-          mvp = res.mvp; mvpGain = res.mvpGain;
-          Object.entries(res.updates).forEach(([id, fields]) => {
-            tx.update(doc(db, "players", id), fields);
-          });
-        }
-        const jUpdate = { status: "tancada", closedAt: serverTimestamp() };
-        if (!fresh.isTest) {
-          jUpdate.podium = { ...(podium || {}), ...(mvp ? { mvp, mvpGain } : {}) };
-        }
-        tx.update(jref, jUpdate);
-      });
+      const podium = computePodium(jornada) || null;
+      const ops = [];
+      let mvp = null, mvpGain = 0;
+      if (!jornada.isTest) {
+        const res = applyJornadaResults(jornada, players);
+        mvp = res.mvp; mvpGain = res.mvpGain;
+        Object.entries(res.updates).forEach(([id, fields]) => ops.push(opUpd(`players/${id}`, fields)));
+      }
+      const jUpdate = { status: "tancada" };
+      if (!jornada.isTest) jUpdate.podium = { ...(podium || {}), ...(mvp ? { mvp, mvpGain } : {}) };
+      ops.push(opUpd(`jornadas/${jornada.id}`, jUpdate, { ts: ["closedAt"] }));
+      // guard: if another device closed the jornada first, nothing is applied twice
+      await adminWrite(admin, ops, { path: `jornadas/${jornada.id}`, field: "status", notEqual: "tancada" });
     } catch (e) {
       alert("No s'ha pogut tancar la jornada: " + (e?.message || e));
     }
@@ -1148,14 +1148,14 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     if (!window.confirm(msg)) return;
     setBusy(true);
     try {
-      const batch = writeBatch(db);
+      const ops = [];
       Object.entries(res.updates).forEach(([id, fields]) => {
         const p = players.find((x) => x.id === id);
         if (p && skipped.includes(p.name)) return;
-        batch.update(doc(db, "players", id), fields);
+        ops.push(opUpd(`players/${id}`, fields));
       });
-      batch.update(doc(db, "jornadas", jornada.id), { podium: { ...(computePodium(jornada) || {}), ...(res.mvp ? { mvp: res.mvp, mvpGain: res.mvpGain } : {}) } });
-      await batch.commit();
+      ops.push(opUpd(`jornadas/${jornada.id}`, { podium: { ...(computePodium(jornada) || {}), ...(res.mvp ? { mvp: res.mvp, mvpGain: res.mvpGain } : {}) } }));
+      await adminWrite(admin, ops);
       alert("ELO recalculat.");
     } catch (e) {
       alert("No s'ha pogut recalcular: " + (e?.message || e));
@@ -1175,7 +1175,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const deleteJornada = async () => {
     if (!window.confirm(t("confirm_delete_jornada", { name: jornada.name }))) return;
     try {
-      await deleteDoc(doc(db, "jornadas", jornada.id));
+      await adminWrite(admin, [opDel(`jornadas/${jornada.id}`)]);
       onBack();
     } catch {
       alert(t("delete_jornada_error"));
@@ -2170,22 +2170,19 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
       return;
     }
     if (!window.confirm(t("reset_stats_confirm2"))) return;
-    const batch = writeBatch(db);
-    players.forEach((p) => {
-      batch.update(doc(db, "players", p.id), {
-        elo: ELO_START,
-        peakElo: ELO_START,
-        wins: 0,
-        losses: 0,
-        played: 0,
-        earnedBadges: [],
-        matchHistory: [],
-        opponents: [],
-        seasonAwards: [],
-      });
-    });
+    const ops = players.map((p) => opUpd(`players/${p.id}`, {
+      elo: ELO_START,
+      peakElo: ELO_START,
+      wins: 0,
+      losses: 0,
+      played: 0,
+      earnedBadges: [],
+      matchHistory: [],
+      opponents: [],
+      seasonAwards: [],
+    }));
     try {
-      await batch.commit();
+      await adminWrite(admin, ops);
       alert(t("reset_stats_done"));
     } catch {
       alert(t("reset_stats_error"));
@@ -2213,7 +2210,7 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
         <p>{t("pm_desc", { n: players.length })}</p>
         <ul>
           {players.map((p) => (
-            <PlayerManageRow key={p.id} player={p} players={players} onImpersonate={onImpersonate} />
+            <PlayerManageRow key={p.id} player={p} players={players} admin={admin} onImpersonate={onImpersonate} />
           ))}
         </ul>
       </div>
@@ -2229,7 +2226,7 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
   );
 }
 
-function PlayerManageRow({ player, players = [], onImpersonate }) {
+function PlayerManageRow({ player, players = [], admin, onImpersonate }) {
   const { t } = useLang();
   const [mergeOpen, setMergeOpen] = useState(false);
   const [keepId, setKeepId] = useState("");
@@ -2242,19 +2239,21 @@ function PlayerManageRow({ player, players = [], onImpersonate }) {
     const action = player.active === false ? t("pm_confirm_reactivate") : t("pm_confirm_deactivate");
     if (!window.confirm(t("pm_confirm_q", { action, name: player.name, email: player.familyEmail }))) return;
     try {
-      await updateDoc(doc(db, "players", player.id), { active: player.active === false });
+      await adminWrite(admin, [opUpd(`players/${player.id}`, { active: player.active === false })]);
     } catch {
       alert(t("pm_error"));
     }
   };
 
   const saveFederation = async () => {
-    await updateDoc(doc(db, "players", player.id), {
-      federatNumber: fedNum.trim() || null,
-      federat: !!fedNum.trim(),
-      federationRequestStatus: fedNum.trim() ? "confirmed" : player.federationRequestStatus || null,
-    });
-    setEditingFed(false);
+    try {
+      await adminWrite(admin, [opUpd(`players/${player.id}`, {
+        federatNumber: fedNum.trim() || null,
+        federat: !!fedNum.trim(),
+        federationRequestStatus: fedNum.trim() ? "confirmed" : player.federationRequestStatus || null,
+      })]);
+      setEditingFed(false);
+    } catch (e) { alert(e?.message || e); }
   };
 
   // Fusiona aquest perfil (duplicat) dins d'un altre (el que es queda) i l'esborra.
@@ -2281,6 +2280,7 @@ function PlayerManageRow({ player, players = [], onImpersonate }) {
         return (arr || []).filter((x) => { if (!x || seen.has(x.playerId)) return false; seen.add(x.playerId); return true; });
       };
       const snap = await getDocs(collection(db, "jornadas"));
+      const ops = [];
       for (const d of snap.docs) {
         const data = d.data();
         const upd = {};
@@ -2290,7 +2290,7 @@ function PlayerManageRow({ player, players = [], onImpersonate }) {
         }
         if (upd.participants) upd.participants = dedupe(upd.participants);
         if (upd.waitlist) upd.waitlist = dedupe(upd.waitlist);
-        if (Object.keys(upd).length) await updateDoc(d.ref, upd);
+        if (Object.keys(upd).length) ops.push(opUpd(`jornadas/${d.id}`, upd));
       }
       const fill = {};
       if (!keeper.selfieUrl && player.selfieUrl) fill.selfieUrl = player.selfieUrl;
@@ -2298,8 +2298,9 @@ function PlayerManageRow({ player, players = [], onImpersonate }) {
       if (!keeper.club && player.club) fill.club = player.club;
       if (!keeper.nickname && player.nickname) fill.nickname = player.nickname;
       if (useMyEmail && player.familyEmail) fill.familyEmail = player.familyEmail.trim().toLowerCase();
-      if (Object.keys(fill).length) await updateDoc(doc(db, "players", keeper.id), fill);
-      await deleteDoc(doc(db, "players", player.id));
+      if (Object.keys(fill).length) ops.push(opUpd(`players/${keeper.id}`, fill));
+      ops.push(opDel(`players/${player.id}`));
+      await adminWrite(admin, ops);
     } catch (e) {
       alert("No s'ha pogut fusionar: " + (e?.message || e));
       setMergeBusy(false);
@@ -2310,7 +2311,7 @@ function PlayerManageRow({ player, players = [], onImpersonate }) {
     if (!window.confirm(t("pm_confirm_delete", { name: player.name, email: player.familyEmail }))) return;
     if (!window.confirm(t("pm_confirm_delete2"))) return;
     try {
-      await deleteDoc(doc(db, "players", player.id));
+      await adminWrite(admin, [opDel(`players/${player.id}`)]);
     } catch {
       alert(t("pm_delete_error"));
     }
