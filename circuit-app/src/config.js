@@ -11,11 +11,6 @@ export const VENUES = {
     pin: "1470",
     quotaClub: 0,
   },
-  espronceda: {
-    name: "Espronceda",
-    pin: "3690",
-    quotaClub: 2,
-  },
 };
 
 export const JORNADA_PRICE = 6;
