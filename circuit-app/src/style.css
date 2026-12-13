@@ -202,3 +202,45 @@
 .unranked summary { cursor: pointer; opacity: .75; font-size: 14px; padding: 6px 0; }
 .unranked-list { opacity: .8; }
 .standings-table th { text-align: left; font-size: 12px; opacity: .7; padding: 4px 6px; }
+
+/* ---- Pantalla de TV (/?tv=1) ---- */
+.tv{min-height:100vh;background:#0b090d;color:#fff;padding:2vw;font-size:1.6vw}
+.tv header{display:flex;align-items:baseline;gap:2vw;border-bottom:.3vw solid var(--yellow);padding-bottom:1vw;margin-bottom:1.5vw}
+.tv header h1{font-size:4.2vw;color:var(--yellow);flex:1}
+.tv-status{font-size:2.2vw;color:#fff}
+.tv-clock{font-size:3vw;color:var(--muted)}
+.tv h3{font-size:2.4vw;color:var(--yellow);margin:1vw 0 .8vw}
+.tv-body{display:grid;grid-template-columns:1.6fr 1fr;gap:2.5vw}
+.tv-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(22vw,1fr));gap:1vw}
+.tv-table{background:#1e1b22;border-radius:1vw;padding:1vw 1.2vw;border-left:.5vw solid var(--purple)}
+.tv-tnum{font-family:"Bebas Neue",sans-serif;font-size:2.4vw;color:var(--yellow)}
+.tv-names{display:flex;flex-direction:column;font-size:1.9vw;font-weight:700;line-height:1.25}
+.tv-names i{font-style:normal;color:var(--muted);font-size:1.2vw}
+.tv-table small{color:var(--muted);font-size:1.2vw}
+.tv-upnext{display:flex;flex-direction:column;gap:.4vw;color:#cfc8d8}
+.tv-rank{list-style:none;padding:0;margin:0;counter-reset:r}
+.tv-rank li{display:flex;justify-content:space-between;gap:1vw;padding:.35vw 0;border-bottom:1px solid #2a2530;counter-increment:r}
+.tv-rank li::before{content:counter(r);width:2vw;color:var(--muted)}
+.tv-rank li span{flex:1}
+.tv-rank b{color:var(--yellow)}
+.tv-group h4{font-size:1.8vw;color:#fff;margin:1vw 0 .3vw}
+.tv-recent{margin-top:2vw;display:flex;gap:2.5vw;flex-wrap:wrap;color:#cfc8d8;border-top:1px solid #2a2530;padding-top:1vw;font-size:1.3vw}
+.tv-empty,.tv-next{color:var(--muted);font-size:2vw}
+
+/* ---- «El teu proper partit» ---- */
+.mynext{background:#26212b;border:2px solid var(--purple);border-radius:14px;padding:12px 14px;margin:12px 0}
+.mynext.now{border-color:var(--yellow);background:#2a2412}
+.mynext h4{margin:0 0 4px;color:var(--yellow)}
+.mynext p{margin:2px 0}
+.mn-big{font-size:20px;font-weight:700}
+.mn-state{color:var(--yellow);font-weight:700}
+.mn-ref{color:#cfc8d8}
+.mynext.none{opacity:.7;font-size:13px}
+
+/* ---- Revisió admin ---- */
+.review-panel{border:1px solid #3a3442;border-radius:12px;padding:10px 12px;margin:12px 0}
+.review-panel h4{margin:0}
+.rv-badge{background:#ff6b6b;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;margin-left:6px}
+.rv-ok{color:#3ecf6e;margin-left:6px}
+.review-panel li{margin:6px 0;font-size:13px}
+.nf-row{opacity:.85;cursor:default}

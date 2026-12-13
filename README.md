@@ -34,6 +34,7 @@ Tot el que no consta aquí o està marcat **[PENDENT]** s'ha de confirmar abans 
 |---|---|---|
 | `IG_USER_ID`, `IG_ACCESS_TOKEN`, `GH_SECRETS_PAT` | Secrets de GitHub Actions (aquest repo) | Publicar a Instagram i renovar el token |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `FIREBASE_SERVICE_ACCOUNT` | Variables d'entorn de Netlify (app de socis) | Correus i accés d'administració a Firebase |
+| `ADMIN_PIN_MASTER`, `ADMIN_PINS_VENUES` (JSON `{"joves":"…"}`), `FIREBASE_SERVICE_ACCOUNT` | Variables d'entorn de Netlify (TT Circuit) | Codis d'administrador (mai al codi) i escriptura privilegiada a Firebase des del servidor |
 
 Les claus web de Firebase (`AIza…`) que surten al codi són públiques per disseny: la seguretat la donen **les regles de Firestore/Storage**.
 
@@ -56,7 +57,13 @@ Només David Garcia (president) té accés a GitHub, Netlify, Meta, Firebase i e
 
 ## Firebase
 
-- **TT Circuit** → projecte `tt-joves-castelldefels-league`.
+- **TT Circuit** → projecte `tt-joves-castelldefels-league`. Seguretat (des del 13/12/2026):
+  - Els codis d'admin NO són al codi: es validen a `netlify/functions/check-pin.js`, que dona un testimoni signat de 12 h.
+  - Les accions d'admin (crear/esborrar jornades i jugadors, tancar jornada i ELO, fusionar perfils, etc.) passen per `netlify/functions/admin-write.js` (firebase-admin).
+  - Regles de Firestore (`circuit-app/firestore.rules`, publicades des de la consola): el navegador només pot llegir, crear un jugador nou (ELO 500, 0 partits), editar el seu perfil i escriure inscripcions, resultats i quadres. No pot esborrar res ni tocar ELO, fases ni podis. Per tornar enrere: Firestore → Regles → versió anterior → Restaurar.
+  - Només hi ha la seu `joves` (Sert); Espronceda ja no existeix.
+  - Proves: `cd circuit-app && npm test` simula jornades completes (suís, grups, nivellats, quadres, ELO, taules) i comprova duplicats, estadístiques i pantalla de TV. Cal passar-les abans de publicar.
+  - Pantalla de TV/projector: `https://circuittt.netlify.app/?tv=1` (només lectura, sense login; `&j=<id>` força una jornada).
 - **App de captació** → projecte propi `ttj-captacio` (compte ettcastelldefels@gmail.com).
 - **App de socis** → projecte propi `ttj-club-app`, i a més llegeix (només lectura) els jugadors del projecte del Circuit. Són bases de dades separades: tocar-ne una no afecta l'altra.
 

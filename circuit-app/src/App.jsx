@@ -22,6 +22,9 @@ import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
 import { useLang, LangProvider } from "./i18n";
 import { getFaq, FAQ_TITLE } from "./faq";
+import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, playersWithoutEmail } from "./dedupe";
+import { eloSeries, headToHead, summary as statsSummary } from "./stats";
+import { nextFor, nowPlaying, pendingMatches, recentResults, liveJornada } from "./live";
 import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
 import { MAX_PARTICIPANTS, MAX_WAITLIST, VENUES, JORNADA_PRICE, TABLES_AVAILABLE, AFI_LICENSE_PRICE, JOTFORM_FEDERATION_URL, resolvePin, scheduleForDate } from "./config";
 import {
@@ -217,6 +220,9 @@ function LoginScreen({ onLogin, jornadas }) {
   const canJoinNow = !!nextJ && !nextJ.isFinal && !nextJFull;
   const [email, setEmail] = useState("");
   const [familyMembers, setFamilyMembers] = useState([]);
+  const [allPlayersLogin, setAllPlayersLogin] = useState([]);
+  const [hints, setHints] = useState([]);
+  const [nameSearch, setNameSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
   const [name, setName] = useState("");
@@ -234,11 +240,13 @@ function LoginScreen({ onLogin, jornadas }) {
       const norm = (x) => (x || "").replace(/\s+/g, "").toLowerCase();
       const want = norm(email);
       const snap = await getDocs(collection(db, "players"));
-      const members = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((p) => p.active !== false && norm(p.familyEmail) === want);
+      const everyone = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const members = everyone.filter((p) => p.active !== false && norm(p.familyEmail) === want);
       setFamilyMembers(members);
-      setStep(members.length ? "picker" : "new");
+      setAllPlayersLogin(everyone);
+      setHints(members.length ? [] : similarEmailPlayers(email, everyone));
+      // «Ja tinc perfil» i no el trobem: no el portem a crear un perfil nou sense avisar
+      setStep(members.length ? "picker" : mode === "have" ? "notfound" : "new");
     } catch {
       setError(t("err_connection"));
     }
@@ -386,6 +394,43 @@ function LoginScreen({ onLogin, jornadas }) {
         </div>
       )}
 
+      {!done && step === "notfound" && (
+        <div className="login-step">
+          <h2>{t("nf_title")}</h2>
+          <p className="hint">{t("nf_text", { email: email.trim() })}</p>
+          {hints.length > 0 && (
+            <div className="notify-banner">
+              <p className="hint small"><strong>{t("nf_similar")}</strong></p>
+              {hints.map((p) => (
+                <p key={p.id} className="hint small">{p.name} · {maskEmail(p.familyEmail)}</p>
+              ))}
+              <p className="hint small">{t("nf_try_those")}</p>
+            </div>
+          )}
+          <input
+            type="text"
+            placeholder={t("nf_search_ph")}
+            value={nameSearch}
+            onChange={(e) => setNameSearch(e.target.value)}
+          />
+          {nameSearch.trim().length >= 2 && (
+            <div className="family-list">
+              {allPlayersLogin
+                .filter((p) => p.active !== false && normEmail(p.name).includes(normEmail(nameSearch)))
+                .slice(0, 6)
+                .map((p) => (
+                  <div key={p.id} className="family-member nf-row">
+                    <span style={{ flex: 1, textAlign: "left" }}>{p.name}</span>
+                    <small>{maskEmail(p.familyEmail)}</small>
+                  </div>
+                ))}
+            </div>
+          )}
+          <button onClick={() => { setStep("email"); setNameSearch(""); }}>{t("nf_try_again")}</button>
+          <button className="secondary" onClick={() => { setMode("new"); setStep("new"); }}>{t("nf_create")}</button>
+        </div>
+      )}
+
       {!done && step === "picker" && (
         <div className="login-step">
           <h2>{mode === "new" ? t("picker_title_join") : t("family_picker_title")}</h2>
@@ -412,6 +457,15 @@ function LoginScreen({ onLogin, jornadas }) {
       {!done && step === "new" && (
         <div className="login-step">
           <h2>{t("new_profile_title")}</h2>
+          {hints.length > 0 && (
+            <div className="notify-banner">
+              <p className="hint small"><strong>{t("nf_similar")}</strong></p>
+              {hints.map((p) => (
+                <p key={p.id} className="hint small">{p.name} · {maskEmail(p.familyEmail)}</p>
+              ))}
+              <button className="secondary" onClick={() => setStep("email")}>{t("nf_try_again")}</button>
+            </div>
+          )}
           <input
             type="text"
             placeholder={t("login_name_ph")}
@@ -654,7 +708,7 @@ function RankingTab({ players, jornadas = [] }) {
                 <p className="elo-line">{Math.round(lp.elo || ELO_START)} ELO · {t("peak_elo")}: {Math.round(peakEloFor(lp))}</p>
               </div>
               <div className="stats-row">
-                <div><b>{vp.played || 0}</b> Partits</div>
+                <div><b>{vp.played || 0}</b> {t("matches_label")}</div>
                 <div><b>{vp.wins || 0}</b> {t("victories")}</div>
                 <div><b>{vp.losses || 0}</b> {t("defeats")}</div>
               </div>
@@ -671,6 +725,7 @@ function RankingTab({ players, jornadas = [] }) {
                   </div>
                 )}
               </div>
+              <ProfileStats player={vp} players={players} />
               <div className="history-box">
                 <h4>{t("history_title")}</h4>
                 {hist.length === 0 ? <p className="empty">{t("history_empty")}</p> : (
@@ -996,7 +1051,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const saveMatchResult = async (field, groupId, matchId, s1, s2, sets) => {
     const jref = doc(db, "jornadas", jornada.id);
     const patch = (m) => (m.id === matchId
-      ? (s1 == null ? { ...m, s1: null, s2: null, sets: [], done: false } : { ...m, s1, s2, sets: sets || [], done: true })
+      ? (s1 == null ? { ...m, s1: null, s2: null, sets: [], done: false, doneAt: null } : { ...m, s1, s2, sets: sets || [], done: true, doneAt: Date.now() })
       : m);
     // transaction: re-read the latest data right before writing so simultaneous results
     // coming from several phones never overwrite each other
@@ -1327,13 +1382,15 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
         </div>
       )}
 
+      {live && player && !["inscripcio", "tancada"].includes(jornada.status) && <MyNextMatch jornada={jornada} players={players} player={player} />}
+
       {live && (jornada.status === "grups" || jornada.status === "grups_r1" || jornada.status === "grups_r2") && (admin?.type === "master" || admin?.type === "venue") && (
         <p className="hint small">
-          <button className="secondary small" onClick={() => window.confirm("Reajustar torns, taules i àrbitres dels partits pendents? Els resultats no es toquen.") && rescheduleGroups()}>
-            🔄 Reajustar calendari ({TABLES_AVAILABLE} taules)
+          <button className="secondary small" onClick={() => window.confirm(t("ad_reschedule_confirm")) && rescheduleGroups()}>
+            🔄 {t("ad_reschedule_btn", { tables: TABLES_AVAILABLE })}
           </button>
           {admin?.type === "master" && (
-            <button className="secondary small" style={{ marginLeft: 8 }} onClick={undoTournament}>↩️ Desfer torneig</button>
+            <button className="secondary small" style={{ marginLeft: 8 }} onClick={undoTournament}>↩️ {t("ad_undo_tournament")}</button>
           )}
         </p>
       )}
@@ -1375,7 +1432,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
 
       {jornada.status === "tancada" && !jornada.isTest && admin?.type === "master" && (
         <p className="hint small">
-          <button className="secondary small" disabled={busy} onClick={recalcClosedJornada}>♻️ Recalcular ELO d'aquesta jornada (regles noves)</button>
+          <button className="secondary small" disabled={busy} onClick={recalcClosedJornada}>♻️ {t("ad_recalc_btn")}</button>
         </p>
       )}
       {view === "final" && jornada.status === "tancada" && (jornada.podium || computePodium(jornada)) && (
@@ -1388,6 +1445,40 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     </div>
   );
 }
+
+
+// «El teu proper partit»: mesa, torn i rival, per al jugador (i la seva família) amb la jornada en marxa.
+function MyNextMatch({ jornada, players, player }) {
+  const { t } = useLang();
+  const fam = (player.familyEmail || "").trim().toLowerCase();
+  const ids = [player.id, ...(fam ? players.filter((p) => (p.familyEmail || "").trim().toLowerCase() === fam).map((p) => p.id) : [])];
+  const nf = nextFor(jornada, ids);
+  const nameOf = (id) => players.find((p) => p.id === id)?.name || "?";
+  const where = (x) => (x.kind === "group" ? `${t("mn_turn")} ${x.turn} · ${t("mn_table")} ${x.table}` : x.kind === "swiss" ? `${t("mn_round")} ${x.round} · ${t("mn_table")} ${x.table}` : `${x.group} · ${t("mn_round")} ${x.round}`);
+  if (!nf.play && !nf.ref) return <div className="mynext none"><p>{t("mn_none")}</p></div>;
+  const me = nf.play ? (ids.includes(nf.play.m.p1) ? nf.play.m.p1 : nf.play.m.p2) : null;
+  const opp = nf.play ? (me === nf.play.m.p1 ? nf.play.m.p2 : nf.play.m.p1) : null;
+  const now = nf.play && nf.nowTurn != null && nf.play.turn === nf.nowTurn;
+  return (
+    <div className={"mynext" + (now ? " now" : "")}>
+      {nf.play && (
+        <>
+          <h4>🏓 {t("mn_title")}{ids.length > 1 ? ` · ${nameOf(me)}` : ""}</h4>
+          <p className="mn-big">{where(nf.play)}</p>
+          <p>{t("mn_vs", { name: nameOf(opp) })}</p>
+          <p className="mn-state">{now ? `👉 ${t("mn_now")}` : nf.remainingBefore > 0 ? t("mn_turns_left", { n: nf.remainingBefore }) : ""}</p>
+        </>
+      )}
+      {nf.ref && (!nf.play || nf.ref.turn <= nf.play.turn) && (
+        <p className="mn-ref">⚖️ {t("mn_ref", { where: where(nf.ref), a: nameOf(nf.ref.m.p1), b: nameOf(nf.ref.m.p2) })}</p>
+      )}
+    </div>
+  );
+}
+
+// El jugador que ha metido un resultado puede corregirlo durante 10 minutos (si se equivocó con el móvil).
+const SELF_FIX_MS = 10 * 60 * 1000;
+const recentlyEntered = (m) => !!m.done && !!m.doneAt && Date.now() - m.doneAt < SELF_FIX_MS;
 
 function GroupsView({ jornada, field, players, admin, player, bestOf, onSaveResult, onNextStep, nextStepLabel, onCloseNoBrackets }) {
   const { t } = useLang();
@@ -1407,12 +1498,12 @@ function GroupsView({ jornada, field, players, admin, player, bestOf, onSaveResu
 
   return (
     <div className="groups-view">
-      {turnsTotal > 0 && <p className="hint small">T = torn, M = mesa ({TABLES_AVAILABLE} mesas, {turnsTotal} torns en total). Els partits d'un mateix torn es juguen a la vegada.</p>}
+      {turnsTotal > 0 && <p className="hint small">{t("gv_hint", { tables: TABLES_AVAILABLE, turns: turnsTotal })}</p>}
       {groups.map((g, gi) => {
         const standings = groupStandings(g);
         return (
           <div key={g.id} className="group-card">
-            <h4>{field === "groupsR2" ? `Nivell ${gi + 1}` : `Grup ${String.fromCharCode(65 + gi)}`}</h4>
+            <h4>{field === "groupsR2" ? `${t("gv_level")} ${gi + 1}` : `${t("gv_group")} ${String.fromCharCode(65 + gi)}`}</h4>
             <table className="standings-table">
               <tbody>
                 {standings.map((row, i) => (
@@ -1433,7 +1524,7 @@ function GroupsView({ jornada, field, players, admin, player, bestOf, onSaveResu
                   p2={playerById(m.p2)}
                   referee={m.refereeId ? playerById(m.refereeId) : null}
                   canEdit={staff || mine(m) || (!!player && m.refereeId === player.id)}
-                  canFix={staff}
+                  canFix={staff || (mine(m) && recentlyEntered(m))}
                   mine={mine(m)}
                   turn={m.turn}
                   table={m.table}
@@ -1507,14 +1598,15 @@ function SwissView({ jornada, players, admin, player, bestOf, onSaveResult, onCl
         <div key={r.round} className="round-card">
           <h4>{t("round_label", { n: r.round })}</h4>
           <ul className="match-list">
-            {r.matches.map((m) => (
+            {r.matches.filter((m) => !m.bye).map((m, mi) => ({ ...m, __t: mi + 1 })).concat(r.matches.filter((m) => m.bye)).map((m) => (
               <MatchRow
                 key={m.id}
                 match={m}
                 p1={playerById(m.p1)}
                 p2={playerById(m.p2)}
                 canEdit={staff || mine(m)}
-                canFix={staff}
+                canFix={staff || (mine(m) && recentlyEntered(m))}
+                table={m.__t}
                 mine={mine(m)}
                 bestOf={bestOf}
                 confirmEntry={!staff}
@@ -1533,7 +1625,7 @@ function SwissView({ jornada, players, admin, player, bestOf, onSaveResult, onCl
       )}
       {staff && rounds.length > 1 && last && !last.matches.some((m) => m.done && !m.bye) && (
         <p className="hint small">
-          <button className="secondary small" onClick={undoLastRound}>↩︎ Desfer l'última ronda (encara no s'ha jugat cap partit)</button>
+          <button className="secondary small" onClick={undoLastRound}>↩︎ {t("ad_undo_round_btn")}</button>
         </p>
       )}
     </div>
@@ -1596,8 +1688,8 @@ function BracketsView({ jornada, players, admin, player, bestOf, onSaveResult, o
       });
     } catch (e) {
       alert(e?.message === "downstream_done"
-        ? "No es pot canviar: el partit següent ja s'ha jugat. Corregeix primer aquell."
-        : "No s'ha pogut desar el resultat.");
+        ? t("br_downstream")
+        : t("br_save_error"));
     }
   };
 
@@ -1623,8 +1715,8 @@ function BracketsView({ jornada, players, admin, player, bestOf, onSaveResult, o
                     onSave={(s1, s2, sets) => saveBracketMatch(key, m.id, s1, s2, sets)}
                   />
                 )}
-                {staff && m.done && !m.bye && (
-                  <button className="secondary small" onClick={() => saveBracketMatch(key, m.id, null, null)}>Corregir</button>
+                {(staff || (mine(m) && recentlyEntered(m))) && m.done && !m.bye && (
+                  <button className="secondary small" onClick={() => saveBracketMatch(key, m.id, null, null)}>{t("pf_fix")}</button>
                 )}
               </div>
             ))}
@@ -1654,7 +1746,7 @@ function MatchRow({ match, p1, p2, referee, canEdit, canFix, mine, turn, table, 
   const editing = !match.done && canEdit;
   return (
     <li className={"match-row" + (mine ? " mine" : "") + (editing ? " editing" : "") + (referee ? " has-ref" : "")}>
-      {turn ? <span className="rnd">T{turn} · M{table}</span> : match.round ? <span className="rnd">R{match.round}</span> : null}
+      {turn ? <span className="rnd">T{turn} · M{table}</span> : table ? <span className="rnd">M{table}</span> : match.round ? <span className="rnd">R{match.round}</span> : null}
       <span>{p1?.name}</span>
       {match.done ? (
         <span className="result">
@@ -1663,15 +1755,15 @@ function MatchRow({ match, p1, p2, referee, canEdit, canFix, mine, turn, table, 
             <small className="set-detail"> ({match.sets.map((x) => `${x.a}-${x.b}`).join(", ")})</small>
           )}
           {canFix && onReset && (
-            <button className="secondary small" onClick={onReset}>Corregir</button>
+            <button className="secondary small" onClick={onReset}>{t("pf_fix")}</button>
           )}
         </span>
       ) : (
         <span className="result pending">vs</span>
       )}
       <span>{p2?.name}</span>
-      {referee && !match.done && <small className="ref">⚖️ Àrbitre: {referee.name}</small>}
-      {!referee && turn && !match.done && <small className="ref" style={{ opacity: 0.7 }}>🤝 Sense àrbitre: arbitreu vosaltres</small>}
+      {referee && !match.done && <small className="ref">⚖️ {t("pf_referee", { name: referee.name })}</small>}
+      {!referee && turn && !match.done && <small className="ref" style={{ opacity: 0.7 }}>🤝 {t("pf_noref")}</small>}
       {editing && (
         <ResultEditor names={[p1?.name, p2?.name]} bestOf={bestOf} confirmEntry={confirmEntry} onSave={onSave} />
       )}
@@ -1712,10 +1804,10 @@ function ResultEditor({ onSave, names, confirmEntry, bestOf = 5 }) {
     }
   };
   const submit = () => {
-    if (!over) { alert(`Introdueix els punts de cada set fins que algú guanyi ${need} sets (cada set: 11 punts amb 2 de diferència).`); return; }
+    if (!over) { alert(t("re_enter_points", { need })); return; }
     const sets = rows.slice(0, shown).map((x) => ({ a: Number(x.a), b: Number(x.b) }));
     const detail = sets.map((x) => `${x.a}-${x.b}`).join(", ");
-    if (confirmEntry && !window.confirm(`${names?.[0] || ""} ${w1} - ${w2} ${names?.[1] || ""}\n(${detail})\n\nConfirmes el resultat?`)) return;
+    if (confirmEntry && !window.confirm(`${names?.[0] || ""} ${w1} - ${w2} ${names?.[1] || ""}\n(${detail})\n\n${t("re_confirm")}`)) return;
     setStatus("saving");
     (async () => {
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -1741,10 +1833,10 @@ function ResultEditor({ onSave, names, confirmEntry, bestOf = 5 }) {
       })}
       <div className="set-footer">
         <span className="set-total">{w1} - {w2}</span>
-        <button disabled={!over || status === "saving"} onClick={submit}>{status === "saving" ? "Desant…" : t("save")}</button>
+        <button disabled={!over || status === "saving"} onClick={submit}>{status === "saving" ? t("photo_saving") : t("save")}</button>
       </div>
-      {status === "saving" && <p className="hint small">Desant el resultat… no tanquis l'app.</p>}
-      {status === "error" && <p className="hint small" style={{ color: "#c0392b", fontWeight: 700 }}>⚠️ No s'ha pogut desar (revisa la connexió). Torna a prémer «Desar»; el resultat continua escrit.</p>}
+      {status === "saving" && <p className="hint small">{t("re_saving_note")}</p>}
+      {status === "error" && <p className="hint small" style={{ color: "#c0392b", fontWeight: 700 }}>⚠️ {t("re_error")}</p>}
     </div>
   );
 }
@@ -1783,11 +1875,11 @@ function SafeImg({ src, name, className, onClick }) {
   if (!src || bad) {
     return <div className={`${className || ""} avatar-fallback perfil-avatar-empty`} onClick={onClick}>{(name || "?").slice(0, 1).toUpperCase()}</div>;
   }
-  return <img src={src} alt={name} className={className} onClick={onClick} onError={() => setBad(true)} />;
+  return <img src={src} alt={name} className={className} onClick={onClick} loading="lazy" decoding="async" onError={() => setBad(true)} />;
 }
 
 // Shrink any image data URL to max 256px (small JPEG, ~15 KB) so it can be stored inline in Firestore.
-function shrinkDataUrl(dataUrl, max = 256) {
+function shrinkDataUrl(dataUrl, max = 160) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
@@ -1796,7 +1888,7 @@ function shrinkDataUrl(dataUrl, max = 256) {
       c.width = Math.round(img.width * scale);
       c.height = Math.round(img.height * scale);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL("image/jpeg", 0.8));
+      resolve(c.toDataURL("image/jpeg", 0.75));
     };
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
@@ -1820,6 +1912,46 @@ function resizeImage(file, max = 512) {
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
     img.src = url;
   });
+}
+
+// Evolució de l'ELO, balanç contra cada rival i ratxes.
+function ProfileStats({ player, players }) {
+  const { t } = useLang();
+  const series = eloSeries(player);
+  const h2h = headToHead(player).slice(0, 8);
+  const sm = statsSummary(player);
+  const nameOf = (id) => players.find((x) => x.id === id)?.name || "?";
+  if (series.length < 2) return null;
+  const W = 300, H = 100, pad = 8;
+  const lo = Math.min(...series.map((x) => x.elo)), hi = Math.max(...series.map((x) => x.elo));
+  const span = Math.max(1, hi - lo);
+  const pts = series.map((x, i) => [pad + (i * (W - 2 * pad)) / (series.length - 1), H - pad - ((x.elo - lo) / span) * (H - 2 * pad)]);
+  return (
+    <div className="stats-box">
+      <div className="elochart-box">
+        <h4>{t("st_elo_evolution")}</h4>
+        <svg viewBox={`0 0 ${W} ${H}`} className="elochart" role="img">
+          <polyline fill="none" stroke="#F5C518" strokeWidth="2" points={pts.map((q) => q.join(",")).join(" ")} />
+          {pts.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r="2.5" fill="#7B2FBE" />)}
+        </svg>
+        <div className="elochart-labels"><small>{Math.round(lo)}</small><small>{Math.round(hi)}</small></div>
+      </div>
+      <p className="hint small">
+        {t("st_streak", { n: sm.currentStreak })} · {t("st_best_streak", { n: sm.bestStreak })} · {t("st_upsets", { n: sm.upsets })}
+      </p>
+      <div className="h2h-box">
+        <h4>{t("st_h2h")}</h4>
+        <ul className="h2h-list">
+          {h2h.map((r) => (
+            <li key={r.oppId}>
+              <span>{nameOf(r.oppId)}</span>
+              <span className={"h2h-record" + (r.w > r.l ? " fav" : r.w < r.l ? " unfav" : "")}>{r.w}-{r.l}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 }
 
 function PerfilTab({ player, players, onLogout, onUpdate }) {
@@ -1960,17 +2092,24 @@ function PerfilTab({ player, players, onLogout, onUpdate }) {
         </div>
       </div>
 
+      <ProfileStats player={player} players={players} />
+
       <div className="history-box">
         <h4>{t("history_title")}</h4>
         {(player.matchHistory || []).length === 0 ? (
           <p className="empty">{t("history_empty")}</p>
         ) : (
-          <ul>
-            {(player.matchHistory || []).slice().reverse().map((m, i) => (
-              <li key={i}>
-                {players.find((p) => p.id === m.opponentId)?.name || "?"} — {m.result === "win" ? "W" : "L"} ({m.s1}-{m.s2})
-              </li>
-            ))}
+          <ul className="history-list">
+            {(player.matchHistory || []).slice().reverse().map((m, i) => {
+              const d = m.eloBefore != null && m.eloAfter != null ? Math.round(m.eloAfter - m.eloBefore) : null;
+              return (
+                <li key={i} className={m.result === "win" ? "win" : "loss"}>
+                  <span className="hres">{m.result === "win" ? "V" : "D"}</span>
+                  <span className="hmid"><span className="hopp">{players.find((p) => p.id === m.opponentId)?.name || "?"}</span></span>
+                  <span className="hright"><span className="hscore">{m.s1}-{m.s2}</span>{d != null && <span className={"helo " + (d >= 0 ? "up" : "down")}> {d >= 0 ? "+" : ""}{d}</span>}</span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -2104,9 +2243,126 @@ function EmailsPanel({ players, jornadas }) {
   );
 }
 
+// Revisió ràpida per a l'admin: perfils repetits, jugadors sense correu i jornades amb dades estranyes.
+function ReviewPanel({ admin, players, jornadas, onFocus }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const [emailFor, setEmailFor] = useState({});
+  const dups = useMemo(() => duplicateCandidates(players), [players]);
+  const noEmail = useMemo(() => playersWithoutEmail(players), [players]);
+  const ids = useMemo(() => new Set(players.map((p) => p.id)), [players]);
+  const oddJornadas = useMemo(() => {
+    const out = [];
+    const today = new Date().toISOString().slice(0, 10);
+    jornadas.forEach((j) => {
+      const parts = (j.participants || []).map((x) => x.playerId);
+      const missing = parts.filter((id) => !ids.has(id));
+      if (missing.length) out.push({ j, msg: t("rv_j_missing", { n: missing.length }) });
+      if (new Set(parts).size !== parts.length) out.push({ j, msg: t("rv_j_dup") });
+      if (j.status === "inscripcio" && j.date && j.date < today && (parts.length > 0)) out.push({ j, msg: t("rv_j_stale") });
+      if (j.status === "tancada" && !j.isTest && !(j.podium) && j.format !== "nivellats") out.push({ j, msg: t("rv_j_nopodium") });
+    });
+    return out;
+  }, [jornadas, ids, t]);
+  const total = dups.length + noEmail.length + oddJornadas.length;
+
+  const saveEmail = async (p) => {
+    const v = (emailFor[p.id] || "").trim().toLowerCase();
+    if (!v.includes("@")) { alert(t("err_name_email")); return; }
+    try { await adminWrite(admin, [opUpd(`players/${p.id}`, { familyEmail: v })]); setEmailFor((m) => ({ ...m, [p.id]: "" })); }
+    catch (e) { alert(e?.message || e); }
+  };
+
+  return (
+    <div className="review-panel">
+      <h4 onClick={() => setOpen(!open)} style={{ cursor: "pointer" }}>
+        {t("rv_title")} {total ? <span className="rv-badge">{total}</span> : <span className="rv-ok">✓</span>}
+      </h4>
+      {open && (
+        <div>
+          {total === 0 && <p className="hint">{t("rv_all_ok")}</p>}
+          {dups.length > 0 && (
+            <div>
+              <p><strong>{t("rv_dups")}</strong></p>
+              <ul>
+                {dups.map((g, i) => (
+                  <li key={i}>
+                    {g.players.map((p) => `${p.name} (${p.familyEmail || "—"}, ${p.played || 0} ${t("rv_matches")})`).join("  ↔  ")}
+                    {" "}<button className="smallbtn" onClick={() => onFocus(g.players.map((p) => p.id))}>{t("rv_show")}</button>
+                  </li>
+                ))}
+              </ul>
+              <p className="hint small">{t("rv_dups_hint")}</p>
+            </div>
+          )}
+          {noEmail.length > 0 && (
+            <div>
+              <p><strong>{t("rv_noemail")}</strong></p>
+              <ul>
+                {noEmail.map((p) => (
+                  <li key={p.id}>
+                    {p.name}{" "}
+                    <input type="email" placeholder="email" value={emailFor[p.id] || ""} onChange={(e) => setEmailFor((m) => ({ ...m, [p.id]: e.target.value }))} />
+                    <button className="smallbtn" onClick={() => saveEmail(p)}>{t("save")}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {oddJornadas.length > 0 && (
+            <div>
+              <p><strong>{t("rv_jornadas")}</strong></p>
+              <ul>{oddJornadas.map((o, i) => <li key={i}>{o.j.name} ({o.j.date}): {o.msg}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Reduïx les fotos antigues (que pesen molt) perquè l'app carregui més ràpid.
+function PhotoOptimizer({ admin, players }) {
+  const { t } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const heavy = players.filter((p) => (p.selfieUrl || "").startsWith("data:") && p.selfieUrl.length > 9000);
+  const kb = (n) => Math.round(n / 1024);
+  const run = async () => {
+    if (!heavy.length) return;
+    setBusy(true);
+    let before = 0, after = 0, done = 0;
+    try {
+      for (let i = 0; i < heavy.length; i += 15) {
+        const chunk = heavy.slice(i, i + 15);
+        const ops = [];
+        for (const p of chunk) {
+          const small = await shrinkDataUrl(p.selfieUrl);
+          if (small.length < p.selfieUrl.length) {
+            before += p.selfieUrl.length; after += small.length; done++;
+            ops.push(opUpd(`players/${p.id}`, { selfieUrl: small }));
+          }
+        }
+        if (ops.length) await adminWrite(admin, ops);
+      }
+      setMsg(t("ph_done", { n: done, before: kb(before), after: kb(after) }));
+    } catch (e) { setMsg((e?.message || String(e))); }
+    setBusy(false);
+  };
+  return (
+    <div className="photo-opt">
+      <h4>{t("ph_title")}</h4>
+      <p className="hint small">{t("ph_desc", { n: heavy.length })}</p>
+      <button className="secondary" disabled={busy || !heavy.length} onClick={run}>{busy ? "…" : t("ph_btn")}</button>
+      {msg && <p className="hint small">{msg}</p>}
+    </div>
+  );
+}
+
 function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
   const { t } = useLang();
   const [resetStep, setResetStep] = useState(0);
+  const [focusIds, setFocusIds] = useState(null);
 
   if (admin.type === "venue") {
     const venue = VENUES[admin.venueKey];
@@ -2173,10 +2429,12 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
     <div className="admin-panel master">
       <h3>{t("admin_active")}</h3>
 
+      <ReviewPanel admin={admin} players={players} jornadas={jornadas} onFocus={setFocusIds} />
+
       <EmailsPanel players={players} jornadas={jornadas} />
 
       <div className="quota-panel">
-        <h4>Quota per seu</h4>
+        <h4>{t("ad_quota_title")}</h4>
         <ul>
           {Object.entries(quotaByVenue).map(([key, v]) => (
             <li key={key}>{v.name}: {v.total}€</li>
@@ -2187,12 +2445,15 @@ function AdminPanel({ admin, players, jornadas, onExit, onImpersonate }) {
       <div className="pm-panel">
         <h4>{t("pm_title")}</h4>
         <p>{t("pm_desc", { n: players.length })}</p>
+        {focusIds && <p><button className="smallbtn" onClick={() => setFocusIds(null)}>{t("rv_show_all")}</button></p>}
         <ul>
-          {players.map((p) => (
+          {players.filter((p) => !focusIds || focusIds.includes(p.id)).map((p) => (
             <PlayerManageRow key={p.id} player={p} players={players} admin={admin} onImpersonate={onImpersonate} />
           ))}
         </ul>
       </div>
+
+      <PhotoOptimizer admin={admin} players={players} />
 
       <div className="reset-stats-panel">
         <h4>{t("reset_stats_title")}</h4>
@@ -2324,7 +2585,7 @@ function PlayerManageRow({ player, players = [], admin, onImpersonate }) {
           {player.federat ? `#${player.federatNumber}` : t("reg_federat_label")}
         </button>
       )}
-      <button className="secondary small" onClick={() => setMergeOpen((v) => !v)}>Fusionar</button>
+      <button className="secondary small" onClick={() => setMergeOpen((v) => !v)}>{t("ad_merge_btn")}</button>
       {mergeOpen && (
         <div className="merge-box">
           <p className="hint small">Aquest perfil ({player.name}) s'esborrarà i tot passarà al perfil que triïs aquí:</p>
@@ -2342,7 +2603,7 @@ function PlayerManageRow({ player, players = [], admin, onImpersonate }) {
             Posar el correu d'aquest perfil ({player.familyEmail || "—"}) al que es queda
           </label>
           <button className="danger small" disabled={!keepId || mergeBusy} onClick={mergeInto}>
-            {mergeBusy ? "Fusionant…" : "Fusionar i esborrar aquest"}
+            {mergeBusy ? "…" : t("ad_merge_go")}
           </button>
         </div>
       )}
@@ -2467,6 +2728,96 @@ function NextJornadaBanner({ player, players, jornadas, onOpen }) {
 }
 
 // ---------------------------------------------------------------------------
+// Pantalla de TV / projector: /?tv=1  (només lectura, sense login, s'actualitza sola)
+// ---------------------------------------------------------------------------
+function TvScreen() {
+  const { t } = useLang();
+  const { players } = usePlayers();
+  const { jornadas } = useJornadas();
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), 20000); return () => clearInterval(i); }, []);
+  const forced = new URLSearchParams(window.location.search).get("j");
+  const j = (forced && jornadas.find((x) => x.id === forced)) || liveJornada(jornadas);
+  const nameOf = (id) => players.find((p) => p.id === id)?.name || "?";
+  const clock = now.toLocaleTimeString("ca-ES", { hour: "2-digit", minute: "2-digit" });
+
+  if (!j) {
+    const top = [...players].filter((p) => (p.played || 0) > 0 && p.active !== false).sort((a, b) => (b.elo || 0) - (a.elo || 0)).slice(0, 10);
+    const next = pickNextJornada(jornadas);
+    return (
+      <div className="tv">
+        <header><h1>TT Circuit</h1><span>{clock}</span></header>
+        {next && <h2 className="tv-next">{t("tv_next_jornada")}: {next.name} · {next.date}</h2>}
+        <h3>{t("tv_ranking")}</h3>
+        <ol className="tv-rank">{top.map((p) => <li key={p.id}><span>{p.name}</span><b>{Math.round(p.elo)}</b></li>)}</ol>
+      </div>
+    );
+  }
+
+  const playing = nowPlaying(j);
+  const turn = playing[0]?.kind === "group" ? playing[0].turn : null;
+  const upNext = turn != null
+    ? pendingMatches(j).filter((x) => x.kind === "group" && x.turn === turn + 1).sort((a, b) => (a.table || 0) - (b.table || 0))
+    : [];
+  const recent = recentResults(j, 6);
+  const fields = [["groups", "A"], ["groupsR2", "N"]];
+  return (
+    <div className="tv">
+      <header>
+        <h1>{j.name}{j.isTest ? " (prova)" : ""}</h1>
+        <span className="tv-status">{t(`status_${j.status}`)}{turn != null ? ` · ${t("mn_turn")} ${turn}` : ""}{playing[0]?.kind === "swiss" ? ` · ${t("mn_round")} ${playing[0].round}` : ""}</span>
+        <span className="tv-clock">{clock}</span>
+      </header>
+      <div className="tv-body">
+        <section className="tv-now">
+          <h3>{t("tv_now")}</h3>
+          {playing.length === 0 && <p className="tv-empty">{t("tv_waiting")}</p>}
+          <div className="tv-tables">
+            {playing.map((x) => (
+              <div key={x.m.id} className="tv-table">
+                <div className="tv-tnum">{x.table ? `${t("mn_table")} ${x.table}` : x.group}</div>
+                <div className="tv-names"><span>{nameOf(x.m.p1)}</span><i>vs</i><span>{nameOf(x.m.p2)}</span></div>
+                {x.m.refereeId && <small>⚖️ {nameOf(x.m.refereeId)}</small>}
+              </div>
+            ))}
+          </div>
+          {upNext.length > 0 && (
+            <>
+              <h3>{t("tv_next")}</h3>
+              <div className="tv-upnext">
+                {upNext.map((x) => <span key={x.m.id}>{t("mn_table")} {x.table}: {nameOf(x.m.p1)} – {nameOf(x.m.p2)}</span>)}
+              </div>
+            </>
+          )}
+        </section>
+        <section className="tv-standings">
+          <h3>{t("tv_standings")}</h3>
+          {j.format === "suis" ? (
+            <ol className="tv-rank">
+              {swissStandings(j).slice(0, 12).map((r) => <li key={r.playerId}><span>{nameOf(r.playerId)}</span><b>{r.wins}-{r.losses}</b></li>)}
+            </ol>
+          ) : (
+            fields.map(([f, pre]) => (j[f] || []).map((g, gi) => (
+              <div key={g.id} className="tv-group">
+                <h4>{f === "groupsR2" ? `${t("gv_level")} ${gi + 1}` : `${t("gv_group")} ${String.fromCharCode(65 + gi)}`}</h4>
+                <ol className="tv-rank">
+                  {groupStandings(g).map((r) => <li key={r.playerId}><span>{nameOf(r.playerId)}</span><b>{r.wins}-{r.losses}</b></li>)}
+                </ol>
+              </div>
+            )))
+          )}
+        </section>
+      </div>
+      {recent.length > 0 && (
+        <footer className="tv-recent">
+          {recent.map((m) => <span key={m.id}>{nameOf(m.p1)} <b>{m.s1}-{m.s2}</b> {nameOf(m.p2)}</span>)}
+        </footer>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // App shell
 // ---------------------------------------------------------------------------
 function AppShell() {
@@ -2546,9 +2897,10 @@ function AppShell() {
 }
 
 export default function App() {
+  const tv = new URLSearchParams(window.location.search).has("tv");
   return (
     <LangProvider>
-      <AppShell />
+      {tv ? <TvScreen /> : <AppShell />}
     </LangProvider>
   );
 }

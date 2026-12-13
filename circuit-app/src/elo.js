@@ -354,8 +354,8 @@ export function propagateBracket(bracket, matchId, s1, s2, sets) {
   rounds.forEach((r) => r.matches.forEach((m) => {
     if (m.id !== matchId) return;
     found = true;
-    if (s1 == null) { m.s1 = null; m.s2 = null; m.sets = []; m.winner = null; m.done = false; }
-    else { m.s1 = s1; m.s2 = s2; m.sets = sets || []; m.winner = s1 > s2 ? m.p1 : m.p2; m.done = true; }
+    if (s1 == null) { m.s1 = null; m.s2 = null; m.sets = []; m.winner = null; m.done = false; m.doneAt = null; }
+    else { m.s1 = s1; m.s2 = s2; m.sets = sets || []; m.winner = s1 > s2 ? m.p1 : m.p2; m.done = true; m.doneAt = Date.now(); }
   }));
   if (!found) return bracket;
   const next = fillBracket({ ...bracket, rounds });
