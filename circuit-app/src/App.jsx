@@ -124,15 +124,9 @@ function useJornadas() {
   const [historicLoaded, setHistoricLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Hi ha poques jornades (una per mes): les carreguem totes, així no desapareixen les antigues.
   useEffect(() => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 30);
-    const cutoffStr = cutoff.toISOString().slice(0, 10);
-    const q = query(
-      collection(db, "jornadas"),
-      where("date", ">=", cutoffStr),
-      orderBy("date", "asc")
-    );
+    const q = query(collection(db, "jornadas"), orderBy("date", "asc"));
     const unsub = onSnapshot(q, (snap) => {
       setJornadas(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       setLoading(false);
@@ -140,20 +134,7 @@ function useJornadas() {
     return unsub;
   }, []);
 
-  const loadHistoric = async () => {
-    if (historicLoaded) return;
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 30);
-    const cutoffStr = cutoff.toISOString().slice(0, 10);
-    const q = query(
-      collection(db, "jornadas"),
-      where("date", "<", cutoffStr),
-      orderBy("date", "asc")
-    );
-    const snap = await getDocs(q);
-    setHistoric(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    setHistoricLoaded(true);
-  };
+  const loadHistoric = async () => {};
 
   const all = useMemo(() => {
     const map = new Map();
@@ -850,11 +831,6 @@ function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
         </ul>
       )}
 
-      {!admin && (
-        <button className="secondary load-historic" onClick={loadHistoric}>
-          {t("load_historic")}
-        </button>
-      )}
     </div>
   );
 }
