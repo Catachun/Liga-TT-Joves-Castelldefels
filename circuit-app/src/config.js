@@ -10,10 +10,6 @@ export const VENUES = {
     name: "Institut Josep Lluís Sert (Joves)",
     quotaClub: 0,
   },
-  espronceda: {
-    name: "Espronceda",
-    quotaClub: 2,
-  },
 };
 
 export const JORNADA_PRICE = 6;
