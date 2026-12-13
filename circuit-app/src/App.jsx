@@ -1174,6 +1174,9 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
 
   const deleteJornada = async () => {
     if (!window.confirm(t("confirm_delete_jornada", { name: jornada.name }))) return;
+    if (jornada.status === "tancada" && !jornada.isTest && !window.confirm(
+      `«${jornada.name}» és una jornada OFICIAL ja tancada. Esborrar-la NO desfà els punts d'ELO ni les insígnies que ja s'han donat als jugadors; només treu la jornada i els seus resultats de la llista.\n\nSegur que vols esborrar-la? No es pot desfer.`
+    )) return;
     try {
       await adminWrite(admin, [opDel(`jornadas/${jornada.id}`)]);
       onBack();
@@ -1403,7 +1406,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
         <PodiumView jornada={jornada} players={players} />
       )}
 
-      {admin?.type === "master" && jornada.status !== "tancada" && (
+      {admin?.type === "master" && (
         <button className="danger delete-jornada" onClick={deleteJornada}>{t("delete_jornada_btn")}</button>
       )}
     </div>
