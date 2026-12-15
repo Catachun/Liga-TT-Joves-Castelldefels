@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState } from "react";
 export const TRANSLATIONS = {
   ca: {
     appName: "TT Circuit",
+    jr_hours_open: "Sala oberta {opening} · Horari {start}–{end}",
     jr_hours: "Horari {start}–{end}",
     jr_responsible: "Responsable: {name}",
     jr_edit: "Editar jornada",
@@ -486,6 +487,7 @@ export const TRANSLATIONS = {
   },
   es: {
     appName: "TT Circuit",
+    jr_hours_open: "Sala abierta {opening} · Horario {start}–{end}",
     jr_hours: "Horario {start}–{end}",
     jr_responsible: "Responsable: {name}",
     jr_edit: "Editar jornada",
@@ -968,6 +970,7 @@ export const TRANSLATIONS = {
   },
   en: {
     appName: "TT Circuit",
+    jr_hours_open: "Room open {opening} · Hours {start}–{end}",
     jr_hours: "Hours {start}–{end}",
     jr_responsible: "In charge: {name}",
     jr_edit: "Edit jornada",

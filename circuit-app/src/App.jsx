@@ -893,12 +893,17 @@ function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
 // ---------------------------------------------------------------------------
 // Jornada detail — registration, quota panel, formats, rounds, closing
 // ---------------------------------------------------------------------------
+const hoursText = (sch, t) => (sch.opening
+  ? t("jr_hours_open", { opening: sch.opening, start: sch.start, end: sch.end })
+  : t("jr_hours", { start: sch.start, end: sch.end }));
+
 // L'admin canvia la data, l'horari i el responsable d'una jornada (p. ex. mourela al 30 de desembre).
 function JornadaEditor({ admin, jornada }) {
   const { t } = useLang();
   const sch = jornada.schedule || scheduleForDate(jornada.date);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(jornada.date || "");
+  const [opening, setOpening] = useState(sch.opening || "");
   const [start, setStart] = useState(sch.start || "");
   const [end, setEnd] = useState(sch.end || "");
   const [resp, setResp] = useState(jornada.responsible || "");
@@ -910,7 +915,7 @@ function JornadaEditor({ admin, jornada }) {
       await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
         date,
         responsible: resp.trim(),
-        schedule: { ...(end ? {} : { opening: sch.opening }), start: start.trim(), ...(end ? { end: end.trim() } : {}) },
+        schedule: { ...(opening.trim() ? { opening: opening.trim() } : {}), start: start.trim(), ...(end ? { end: end.trim() } : {}) },
       })]);
       setOpen(false);
     } catch (e) { alert(e?.message || e); }
@@ -921,6 +926,7 @@ function JornadaEditor({ admin, jornada }) {
     <div className="jornada-editor">
       <h4>{t("jr_edit")}</h4>
       <label>{t("jr_date")} <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <label>{t("schedule_opening")} <input type="text" placeholder="17:00" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
       <label>{t("jr_start")} <input type="text" placeholder="17:30" value={start} onChange={(e) => setStart(e.target.value)} /></label>
       <label>{t("jr_end")} <input type="text" placeholder="20:30" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       <label>{t("jr_resp")} <input type="text" list="resp-list" placeholder="Albert Carmona" value={resp} onChange={(e) => setResp(e.target.value)} /></label>
@@ -1261,7 +1267,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       <p className="jornada-meta">
         {jornada.date} · {venue.name} ·{" "}
         {schedule.end
-          ? t("jr_hours", { start: schedule.start, end: schedule.end })
+          ? hoursText(schedule, t)
           : `${t("schedule_opening")}: ${schedule.opening} · ${t("schedule_start")}: ${schedule.start}`}
         {jornada.responsible ? ` · ${t("jr_responsible", { name: jornada.responsible })}` : ""}
       </p>
@@ -2753,7 +2759,7 @@ function NextJornadaBanner({ player, players, jornadas, onOpen }) {
       <div className="next-banner-date">{dateTxt}</div>
       <div className="next-banner-meta">
         {schedule.end
-          ? t("jr_hours", { start: schedule.start, end: schedule.end })
+          ? hoursText(schedule, t)
           : t("next_jornada_open", { opening: schedule.opening, start: schedule.start })}
         {j.responsible ? ` · ${t("jr_responsible", { name: j.responsible })}` : ""}
       </div>
