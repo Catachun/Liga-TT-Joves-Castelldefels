@@ -893,6 +893,44 @@ function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
 // ---------------------------------------------------------------------------
 // Jornada detail — registration, quota panel, formats, rounds, closing
 // ---------------------------------------------------------------------------
+// L'admin canvia la data, l'horari i el responsable d'una jornada (p. ex. mourela al 30 de desembre).
+function JornadaEditor({ admin, jornada }) {
+  const { t } = useLang();
+  const sch = jornada.schedule || scheduleForDate(jornada.date);
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(jornada.date || "");
+  const [start, setStart] = useState(sch.start || "");
+  const [end, setEnd] = useState(sch.end || "");
+  const [resp, setResp] = useState(jornada.responsible || "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!date) return;
+    setBusy(true);
+    try {
+      await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
+        date,
+        responsible: resp.trim(),
+        schedule: { ...(end ? {} : { opening: sch.opening }), start: start.trim(), ...(end ? { end: end.trim() } : {}) },
+      })]);
+      setOpen(false);
+    } catch (e) { alert(e?.message || e); }
+    setBusy(false);
+  };
+  if (!open) return <button className="secondary small" onClick={() => setOpen(true)}>✏️ {t("jr_edit")}</button>;
+  return (
+    <div className="jornada-editor">
+      <h4>{t("jr_edit")}</h4>
+      <label>{t("jr_date")} <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <label>{t("jr_start")} <input type="text" placeholder="17:30" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+      <label>{t("jr_end")} <input type="text" placeholder="20:30" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+      <label>{t("jr_resp")} <input type="text" list="resp-list" placeholder="Albert Carmona" value={resp} onChange={(e) => setResp(e.target.value)} /></label>
+      <datalist id="resp-list"><option value="Albert Carmona" /><option value="Lars van der Plasche" /><option value="David Garcia" /></datalist>
+      <button disabled={busy} onClick={save}>{busy ? "…" : t("save")}</button>{" "}
+      <button className="secondary" onClick={() => setOpen(false)}>{t("cancel")}</button>
+    </div>
+  );
+}
+
 function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const { t, lang } = useLang();
   const [phaseSel, setPhaseSel] = useState(null);
@@ -1221,8 +1259,13 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       <button className="back-btn" onClick={onBack}>{t("back")}</button>
       <h2>{jornada.name}{jornada.isTest ? t("tag_test") : ""}{jornada.isFinal ? t("tag_final") : ""}</h2>
       <p className="jornada-meta">
-        {jornada.date} · {venue.name} · {t("schedule_opening")}: {schedule.opening} · {t("schedule_start")}: {schedule.start}
+        {jornada.date} · {venue.name} ·{" "}
+        {schedule.end
+          ? t("jr_hours", { start: schedule.start, end: schedule.end })
+          : `${t("schedule_opening")}: ${schedule.opening} · ${t("schedule_start")}: ${schedule.start}`}
+        {jornada.responsible ? ` · ${t("jr_responsible", { name: jornada.responsible })}` : ""}
       </p>
+      {admin?.type === "master" && jornada.status !== "tancada" && <JornadaEditor admin={admin} jornada={jornada} />}
       <p className="jornada-status-label">{t(`status_${jornada.status}`) || jornada.status}</p>
       {jornada.bestOf && jornada.status !== "inscripcio" && (
         <p className="hint small">
@@ -2709,7 +2752,10 @@ function NextJornadaBanner({ player, players, jornadas, onOpen }) {
       </div>
       <div className="next-banner-date">{dateTxt}</div>
       <div className="next-banner-meta">
-        {t("next_jornada_open", { opening: schedule.opening, start: schedule.start })}
+        {schedule.end
+          ? t("jr_hours", { start: schedule.start, end: schedule.end })
+          : t("next_jornada_open", { opening: schedule.opening, start: schedule.start })}
+        {j.responsible ? ` · ${t("jr_responsible", { name: j.responsible })}` : ""}
       </div>
       {isIn ? (
         <p className="next-banner-ok">{t("next_jornada_joined")}</p>
