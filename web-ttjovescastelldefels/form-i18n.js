@@ -509,10 +509,6 @@
 "Programa adaptado",
 "Adapted programme"
 ],
-"Programa adaptat · amb ISTEA": [
-"Programa adaptado · con ISTEA",
-"Adapted programme · with ISTEA"
-],
 "Dilluns i dijous complets. Nou grup de dimarts i dimecres (8 places).": [
 "Lunes y jueves completos. Nuevo grupo de martes y miércoles (8 plazas).",
 "Monday and Thursday are full. New Tuesday and Wednesday group (8 places)."
