@@ -2,6 +2,7 @@
 // Organiser PINs are NOT stored here: they are checked server-side by
 // netlify/functions/check-pin.js (see ADMIN_PIN_* environment variables).
 export const MAX_PARTICIPANTS = 40;
+export const FINAL_SPOTS = 25; // la jornada Finals: només els 25 primers del rànquing, entren per classificació (no s'apunten)
 export const MAX_WAITLIST = 5;
 export const MAX_FAMILY_MEMBERS = 5;
 

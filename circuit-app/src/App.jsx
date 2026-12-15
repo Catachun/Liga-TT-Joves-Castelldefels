@@ -26,7 +26,7 @@ import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, players
 import { eloSeries, headToHead, summary as statsSummary } from "./stats";
 import { nextFor, nowPlaying, pendingMatches, recentResults, liveJornada } from "./live";
 import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
-import { MAX_PARTICIPANTS, MAX_WAITLIST, VENUES, JORNADA_PRICE, TABLES_AVAILABLE, AFI_LICENSE_PRICE, JOTFORM_FEDERATION_URL, resolvePin, scheduleForDate } from "./config";
+import { MAX_PARTICIPANTS, FINAL_SPOTS, MAX_WAITLIST, VENUES, JORNADA_PRICE, TABLES_AVAILABLE, AFI_LICENSE_PRICE, JOTFORM_FEDERATION_URL, resolvePin, scheduleForDate } from "./config";
 import {
   ELO_START,
   uid,
@@ -1047,6 +1047,23 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     setBusy(false);
   };
 
+  const addTopRanking = async () => {
+    const have = new Set(participants.map((p) => p.playerId));
+    const ids = finalQualifiedIds.filter((id) => !have.has(id));
+    if (!ids.length) { alert(t("final_add_top_none")); return; }
+    if (!window.confirm(t("final_add_top_confirm", { n: ids.length, total: FINAL_SPOTS }))) return;
+    setBusy(true);
+    try {
+      const now = Date.now();
+      await updateDoc(doc(db, "jornadas", jornada.id), {
+        participants: arrayUnion(...ids.map((id, i) => ({ playerId: id, confirmed: true, paid: false, joinedAt: now + i, addedByAdmin: true }))),
+      });
+    } catch (e) {
+      alert("No s'han pogut afegir: " + (e?.message || e));
+    }
+    setBusy(false);
+  };
+
   const removeParticipant = async (playerId) => {
     const p = playerById(playerId);
     if (!window.confirm(t("confirm_remove_participant", { name: p?.name || "" }))) return;
@@ -1242,7 +1259,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     ? players
         .filter((p) => p.active !== false)
         .sort((a, b) => (b.elo || ELO_START) - (a.elo || ELO_START))
-        .slice(0, MAX_PARTICIPANTS)
+        .slice(0, FINAL_SPOTS)
         .map((p) => p.id)
     : [];
   const finalQualified = !jornada.isFinal || (player && finalQualifiedIds.includes(player.id));
@@ -1289,14 +1306,13 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
 
       {jornada.status === "inscripcio" && (
         <div className="registration-box">
-          <p>{participants.length} / {MAX_PARTICIPANTS} {t("players_count_suffix")}</p>
-          {player && (
+          <p>{participants.length} / {jornada.isFinal ? FINAL_SPOTS : MAX_PARTICIPANTS} {t("players_count_suffix")}</p>
+          {jornada.isFinal && <p className="hint">{t("final_by_ranking", { n: FINAL_SPOTS })}</p>}
+          {player && !jornada.isFinal && (
             isParticipant ? (
               <button disabled={busy} className="danger" onClick={leave}>{t("leave_btn")}</button>
             ) : isWaitlisted ? (
               <p className="hint">{t("you_are_waitlisted")}</p>
-            ) : jornada.isFinal && !finalQualified ? (
-              <p className="hint">{t("final_not_qualified", { n: MAX_PARTICIPANTS })}</p>
             ) : participants.length >= MAX_PARTICIPANTS ? (
               <button disabled={busy} onClick={join}>{t("join_waitlist_btn")}</button>
             ) : (
@@ -1306,6 +1322,11 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
             )
           )}
 
+          {(admin?.type === "master" || admin?.type === "venue") && jornada.isFinal && (
+            <div className="admin-pick">
+              <button className="secondary" disabled={busy} onClick={addTopRanking}>{t("final_add_top_btn", { n: FINAL_SPOTS })}</button>
+            </div>
+          )}
           {(admin?.type === "master" || admin?.type === "venue") && (
             <div className="admin-pick">
               <button className="secondary" onClick={() => setPickOpen((v) => !v)}>
@@ -2726,7 +2747,7 @@ function NextJornadaBanner({ player, players, jornadas, onOpen }) {
   const qualified = !j.isFinal || (players || [])
     .filter((p) => p.active !== false)
     .sort((a, b) => (b.elo || ELO_START) - (a.elo || ELO_START))
-    .slice(0, MAX_PARTICIPANTS)
+    .slice(0, FINAL_SPOTS)
     .some((p) => p.id === player.id);
 
   const join = async () => {
@@ -2767,8 +2788,8 @@ function NextJornadaBanner({ player, players, jornadas, onOpen }) {
         <p className="next-banner-ok">{t("next_jornada_joined")}</p>
       ) : isWait ? (
         <p className="next-banner-ok">{t("next_jornada_waitlisted")}</p>
-      ) : !qualified ? (
-        <p className="next-banner-ok">{t("final_not_qualified", { n: MAX_PARTICIPANTS })}</p>
+      ) : j.isFinal ? (
+        <p className="next-banner-ok">{qualified ? t("final_you_in", { n: FINAL_SPOTS }) : t("final_not_qualified", { n: FINAL_SPOTS })}</p>
       ) : (
         <button className="next-banner-btn" disabled={busy} onClick={join}>
           {full ? t("next_jornada_join_wait") : t("next_jornada_join", { price: JORNADA_PRICE })}
