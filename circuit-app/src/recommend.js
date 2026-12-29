@@ -22,9 +22,16 @@ export function availableMinutes(schedule) {
   return 180;
 }
 
-// Rondes del sistema suís: ~log2(n), entre 3 i 6.
+// Rondes màximes del sistema suís: n-1 (tothom contra tothom). Les que càpiguen en el temps, si no hi caben totes.
 export function swissRoundsFor(n) {
-  return Math.min(6, Math.max(3, Math.ceil(Math.log2(Math.max(2, n)))));
+  return Math.max(1, n - 1);
+}
+
+// Rondes de suís que caben: min(n-1, les que entren en el temps disponible), mínim 1.
+export function swissRoundsThatFit(n, tables, bestOf, minutes) {
+  const perRound = Math.ceil(Math.floor(n / 2) / tables) * perMatch(bestOf);
+  const fit = Math.floor(Math.max(0, minutes - BUFFER_MIN) / perRound);
+  return Math.max(1, Math.min(swissRoundsFor(n), fit));
 }
 
 function groupSizes(n, numGroups) {
@@ -76,6 +83,15 @@ export function planOptions({ n, tables, minutes, numGroups }) {
   const bestOfs = [...new Set([rec.bestOf, 3])];
   const options = FORMATS.map((format) => {
     const g = format === "suis" ? rec.numGroups : ng;
+    if (format === "suis") {
+      const full = swissRoundsFor(n);
+      const cands = bestOfs.map((bo) => {
+        const rounds = swissRoundsThatFit(n, tables, bo, minutes);
+        return { bestOf: bo, rounds, minutes: rounds * Math.ceil(Math.floor(n / 2) / tables) * perMatch(bo) };
+      });
+      const pick = cands.find((c) => c.rounds >= full) || cands.reduce((a, b) => (b.rounds > a.rounds ? b : a));
+      return { format, numGroups: g, bestOf: pick.bestOf, rounds: pick.rounds, minutes: pick.minutes, fits: pick.rounds >= Math.min(full, 4), viable: viable(format, n, tables) };
+    }
     const cands = bestOfs.map((bo) => ({ bestOf: bo, minutes: estimateFormat(format, n, tables, bo, g) }));
     const ok = cands.find((c) => c.minutes <= minutes - BUFFER_MIN); // millor sets possible que hi càpiga
     const pick = ok || cands[cands.length - 1]; // si no hi cap, el més ràpid (3 sets)
@@ -87,7 +103,7 @@ export function planOptions({ n, tables, minutes, numGroups }) {
     || options.find((o) => o.fits && o.viable)
     || [...options].filter((o) => o.viable).sort((a, b) => a.minutes - b.minutes)[0]
     || options[0];
-  return { options, recommended: recommended.format, bestOf: recommended.bestOf, numGroups: recommended.numGroups };
+  return { options, recommended: recommended.format, bestOf: recommended.bestOf, numGroups: recommended.numGroups, rounds: recommended.rounds || null };
 }
 
 // Taules recomanades per a un format: les mínimes amb què no es perd temps de debò respecte a MAX_TABLES.

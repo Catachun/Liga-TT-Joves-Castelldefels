@@ -1417,12 +1417,12 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
                 <p className="plan-title">
                   📋 Amb {participants.length} jugadors i {Math.floor(plan.minutes / 60)} h {plan.minutes % 60 ? `${plan.minutes % 60} min` : ""} de joc:
                   recomanem <b>{PLAN_NAMES[plan.recommended]}</b> amb <b>{plan.tablesRec} taules</b>
-                  {plan.recommended !== "suis" ? `, partits al millor de ${plan.bestOf} sets` : ""}.
+                  {plan.recommended === "suis" ? `, ${plan.rounds} rondes` : ""}, partits al millor de {plan.bestOf} sets.
                 </p>
                 <ul className="plan-list">
                   {plan.options.map((o) => (
                     <li key={o.format} className={o.format === plan.recommended ? "rec" : ""}>
-                      <b>{PLAN_NAMES[o.format]}</b>: ~{Math.floor(o.minutes / 60)} h {o.minutes % 60} min · {o.bestOf} sets ·{" "}
+                      <b>{PLAN_NAMES[o.format]}</b>: ~{Math.floor(o.minutes / 60)} h {o.minutes % 60} min · {o.format === "suis" ? `${o.rounds} rondes · ` : ""}{o.bestOf} sets ·{" "}
                       {!o.viable ? `no hi cap amb ${plan.tables} taules (calen ${Math.floor(participants.length / 2)})` : o.fits ? "✅ hi cap" : "⚠️ no hi cap en l'horari"}
                       {o.format === plan.recommended ? " ⭐" : ""}
                     </li>
