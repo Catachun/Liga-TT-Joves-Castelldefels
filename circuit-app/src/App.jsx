@@ -26,6 +26,7 @@ import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, players
 import { eloSeries, headToHead, summary as statsSummary } from "./stats";
 import { nextFor, nowPlaying, pendingMatches, recentResults, liveJornada } from "./live";
 import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
+import { fullPlan, MIN_TABLES, MAX_TABLES } from "./recommend";
 import { MAX_PARTICIPANTS, FINAL_SPOTS, MAX_WAITLIST, VENUES, JORNADA_PRICE, TABLES_AVAILABLE, AFI_LICENSE_PRICE, JOTFORM_FEDERATION_URL, resolvePin, scheduleForDate } from "./config";
 import {
   ELO_START,
@@ -937,6 +938,8 @@ function JornadaEditor({ admin, jornada }) {
   );
 }
 
+const PLAN_NAMES = { grups: "Grups + Quadre Or/Plata", nivellats: "Grups nivellats", suis: "Sistema suís" };
+
 function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const { t, lang } = useLang();
   const [phaseSel, setPhaseSel] = useState(null);
@@ -964,8 +967,13 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const [pickOpen, setPickOpen] = useState(false);
   const [pickSel, setPickSel] = useState({});
   const [pickQ, setPickQ] = useState("");
-  const bestOfChosen = bestOfSel ?? rec.bestOf;
+  const [tablesSel, setTablesSel] = useState(null); // null = follow the recommendation
+  const nPlayers = (jornada.participants || []).length;
+  const plan = fullPlan({ n: Math.max(2, nPlayers), schedule: jornada.schedule || scheduleForDate(jornada.date), tablesChosen: tablesSel, numGroups: groupsSel });
+  const bestOfChosen = bestOfSel ?? plan.bestOf;
   const groupsChosen = groupsSel ?? rec.numGroups;
+  const tablesChosen = tablesSel ?? plan.tablesRec;
+  const jornadaTables = jornada.tables || TABLES_AVAILABLE; // taules amb què es va muntar aquesta jornada
 
   const participants = jornada.participants || [];
   const waitlist = jornada.waitlist || [];
@@ -1073,7 +1081,8 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
   };
 
   const startTournament = async (format) => {
-    if (!window.confirm(`Format: ${format === "suis" ? "Sistema suís" : format === "nivellats" ? "Grups nivellats" : `${groupsChosen} grup(s) + Quadre Or/Plata`}\nPartits al millor de ${bestOfChosen} sets\n\nConfirmes? (després no es pot tornar enrere)`)) return;
+    const bo = bestOfSel ?? (plan.options.find((o) => o.format === format)?.bestOf || bestOfChosen);
+    if (!window.confirm(`Format: ${format === "suis" ? "Sistema suís" : format === "nivellats" ? "Grups nivellats" : `${groupsChosen} grup(s) + Quadre Or/Plata`}\nPartits al millor de ${bo} sets · ${tablesChosen} taules\n\nConfirmes? (després no es pot tornar enrere)`)) return;
     setBusy(true);
     const jref = doc(db, "jornadas", jornada.id);
     const ids = [...new Set(participants.map((p) => p.playerId))];
@@ -1089,10 +1098,11 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
         players: g,
         matches: roundRobin(g),
       }));
-      scheduleGroups(groupsData, TABLES_AVAILABLE);
+      scheduleGroups(groupsData, tablesChosen);
       await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
         format,
-        bestOf: bestOfChosen,
+        tables: tablesChosen,
+        bestOf: bo,
         status: format === "nivellats" ? "grups_r1" : "grups",
         groups: groupsData,
       })]);
@@ -1100,7 +1110,8 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       const round1 = generateSwissRound(ids, ratings, []);
       await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
         format: "suis",
-        bestOf: bestOfChosen,
+        tables: tablesChosen,
+        bestOf: bo,
         status: "suis",
         swissRounds: [{ round: 1, matches: round1 }],
       })]);
@@ -1145,7 +1156,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
     const field = jornada.status === "grups_r2" ? "groupsR2" : "groups";
     const groups = JSON.parse(JSON.stringify(jornada[field] || []));
     // only the matches still to play are re-planned; played ones keep their result
-    scheduleGroups(groups.map((g) => ({ ...g, matches: g.matches.filter((m) => !m.done) })), TABLES_AVAILABLE);
+    scheduleGroups(groups.map((g) => ({ ...g, matches: g.matches.filter((m) => !m.done) })), jornadaTables);
     await updateDoc(doc(db, "jornadas", jornada.id), { [field]: groups });
   };
 
@@ -1158,7 +1169,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       players: g,
       matches: roundRobin(g),
     }));
-    scheduleGroups(groupsR2, TABLES_AVAILABLE);
+    scheduleGroups(groupsR2, jornadaTables);
     try {
       await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, { status: "grups_r2", groupsR2 })]);
     } catch (e) { alert(e?.message || e); }
@@ -1402,9 +1413,31 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
             <div className="start-tournament-box">
               <h4>{t("start_tournament_title")}</h4>
               <p>{t("choose_format", { n: participants.length })}</p>
-              <p className="hint">
-                Recomanat per a {participants.length} jugadors: {rec.numGroups} grup{rec.numGroups > 1 ? "s" : ""} + Quadre Or/Plata, partits al millor de {rec.bestOf} sets.
-              </p>
+              <div className="plan-box">
+                <p className="plan-title">
+                  📋 Amb {participants.length} jugadors i {Math.floor(plan.minutes / 60)} h {plan.minutes % 60 ? `${plan.minutes % 60} min` : ""} de joc:
+                  recomanem <b>{PLAN_NAMES[plan.recommended]}</b> amb <b>{plan.tablesRec} taules</b>
+                  {plan.recommended !== "suis" ? `, partits al millor de ${plan.bestOf} sets` : ""}.
+                </p>
+                <ul className="plan-list">
+                  {plan.options.map((o) => (
+                    <li key={o.format} className={o.format === plan.recommended ? "rec" : ""}>
+                      <b>{PLAN_NAMES[o.format]}</b>: ~{Math.floor(o.minutes / 60)} h {o.minutes % 60} min · {o.bestOf} sets ·{" "}
+                      {!o.viable ? `no hi cap amb ${plan.tables} taules (calen ${Math.floor(participants.length / 2)})` : o.fits ? "✅ hi cap" : "⚠️ no hi cap en l'horari"}
+                      {o.format === plan.recommended ? " ⭐" : ""}
+                    </li>
+                  ))}
+                </ul>
+                <label className="tourney-opt">
+                  Taules que muntes
+                  <select value={tablesChosen} onChange={(e) => setTablesSel(Number(e.target.value))}>
+                    {Array.from({ length: MAX_TABLES - MIN_TABLES + 1 }, (_, i) => MIN_TABLES + i).map((tb) => (
+                      <option key={tb} value={tb}>{tb}{tb === plan.tablesRec ? " (recomanat)" : ""}</option>
+                    ))}
+                  </select>
+                </label>
+                <p className="hint small">Estimació aproximada. Amb més taules del recomanat gairebé no s'estalvia temps.</p>
+              </div>
               <label className="tourney-opt">
                 Partits al millor de
                 <select value={bestOfChosen} onChange={(e) => setBestOfSel(Number(e.target.value))}>
@@ -1434,11 +1467,11 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
                   ))}
               </details>
               <p className="hint">
-                Durada estimada (grups + quadres, {TABLES_AVAILABLE} taules): ~{Math.floor(estimateMinutes(participants.length, groupsChosen, bestOfChosen, TABLES_AVAILABLE) / 60)} h {estimateMinutes(participants.length, groupsChosen, bestOfChosen, TABLES_AVAILABLE) % 60} min
+                Durada estimada (grups + quadres, {tablesChosen} taules): ~{Math.floor(estimateMinutes(participants.length, groupsChosen, bestOfChosen, tablesChosen) / 60)} h {estimateMinutes(participants.length, groupsChosen, bestOfChosen, tablesChosen) % 60} min
               </p>
-              <button onClick={() => startTournament("grups")}>{t("format_grups")}</button>
-              <button onClick={() => startTournament("suis")}>{t("format_suis")}</button>
-              <button onClick={() => startTournament("nivellats")}>{t("format_nivellats")}</button>
+              <button onClick={() => startTournament("grups")}>{t("format_grups")}{plan.recommended === "grups" ? " ⭐" : ""}</button>
+              <button onClick={() => startTournament("suis")}>{t("format_suis")}{plan.recommended === "suis" ? " ⭐" : ""}</button>
+              <button onClick={() => startTournament("nivellats")}>{t("format_nivellats")}{plan.recommended === "nivellats" ? " ⭐" : ""}</button>
             </div>
           )}
         </div>
@@ -1457,7 +1490,7 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
       {live && (jornada.status === "grups" || jornada.status === "grups_r1" || jornada.status === "grups_r2") && (admin?.type === "master" || admin?.type === "venue") && (
         <p className="hint small">
           <button className="secondary small" onClick={() => window.confirm(t("ad_reschedule_confirm")) && rescheduleGroups()}>
-            🔄 {t("ad_reschedule_btn", { tables: TABLES_AVAILABLE })}
+            🔄 {t("ad_reschedule_btn", { tables: jornadaTables })}
           </button>
           {admin?.type === "master" && (
             <button className="secondary small" style={{ marginLeft: 8 }} onClick={undoTournament}>↩️ {t("ad_undo_tournament")}</button>
@@ -1568,7 +1601,7 @@ function GroupsView({ jornada, field, players, admin, player, bestOf, onSaveResu
 
   return (
     <div className="groups-view">
-      {turnsTotal > 0 && <p className="hint small">{t("gv_hint", { tables: TABLES_AVAILABLE, turns: turnsTotal })}</p>}
+      {turnsTotal > 0 && <p className="hint small">{t("gv_hint", { tables: jornada.tables || TABLES_AVAILABLE, turns: turnsTotal })}</p>}
       {groups.map((g, gi) => {
         const standings = groupStandings(g);
         return (

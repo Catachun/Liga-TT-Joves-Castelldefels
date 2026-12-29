@@ -247,3 +247,8 @@
 
 .jornada-editor{border:1px solid #3a3442;border-radius:12px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
 .jornada-editor label{display:flex;flex-direction:column;font-size:13px;gap:2px}
+.plan-box{background:#1f1a25;border:1px solid #3a3442;border-radius:12px;padding:12px;margin:10px 0}
+.plan-title{font-size:14px;line-height:1.4;margin-bottom:8px}
+.plan-list{list-style:none;padding:0;margin:0 0 8px;font-size:13px;line-height:1.5}
+.plan-list li{padding:4px 8px;border-radius:8px}
+.plan-list li.rec{background:rgba(245,197,24,.14)}

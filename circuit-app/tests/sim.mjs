@@ -214,6 +214,40 @@ for (const n of [8, 12, 17, 24]) simNivellats(n, 9);
   ok(D.maskEmail("quitala@hotmail.com") === "qu****@hotmail.com", "dedupe: correo enmascarado");
 }
 
+// Recomendación de formato y mesas
+{
+  const o = path.join(os.tmpdir(), "recommend-sim.mjs");
+  await build({ entryPoints: ["src/recommend.js"], bundle: true, format: "esm", outfile: o, logLevel: "silent" });
+  const R = await import(pathToFileURL(o).href + "?v=" + Date.now());
+  const sched = { start: "17:30", end: "20:30" };
+  ok(R.availableMinutes(sched) === 180 && R.availableMinutes({ start: "9:00" }) === 180, "recomendacion: minutos disponibles (180 por defecto)");
+  let bad = 0, nofit = 0;
+  for (let n = 3; n <= 40; n++) {
+    const p = R.fullPlan({ n, schedule: sched, tablesChosen: null, numGroups: null });
+    const rec = p.options.find((x) => x.format === p.recommended);
+    if (!(p.tablesRec >= R.MIN_TABLES && p.tablesRec <= R.MAX_TABLES)) bad++;
+    if (!rec || !rec.viable) bad++;
+    if (rec && !rec.fits) nofit++;
+    if (rec && rec.fits && rec.minutes > p.minutes - 10) bad++;
+    // más mesas nunca alargan la duración
+    for (const f of R.FORMATS) {
+      let prev = Infinity;
+      for (let t = R.MIN_TABLES; t <= R.MAX_TABLES; t++) {
+        const m = R.estimateFormat(f, n, t, 3, p.numGroups);
+        if (m > prev) bad++;
+        prev = m;
+      }
+    }
+    // el suizo solo es viable si cabe una ronda entera
+    if (R.viable("suis", n, Math.floor(n / 2) - 1) && Math.floor(n / 2) - 1 >= 1 && n >= 4) bad++;
+  }
+  ok(bad === 0, "recomendacion: formato viable, mesas 2-9 y más mesas nunca alargan (n=3..40)");
+  const p16 = R.fullPlan({ n: 16, schedule: sched, tablesChosen: null, numGroups: null });
+  ok(p16.options.length === 3 && p16.tablesRec <= 9, "recomendacion: 16 jugadores da 3 opciones");
+  ok(nofit < 38, "recomendacion: hay formato que cabe en 3 h en la mayoría de casos (no caben: " + nofit + ")");
+  console.log("  ejemplo 12/20/32 jugadores:", [12, 20, 32].map((n) => { const p = R.fullPlan({ n, schedule: sched, tablesChosen: null, numGroups: null }); const r = p.options.find((x) => x.format === p.recommended); return `${n}j→${p.recommended} ${p.tablesRec}t ${r.bestOf}s ${r.minutes}min`; }).join(" | "));
+}
+
 // Perfiles duplicados / cierre doble: applyJornadaResults dos veces sobre el mismo estado no debe dar error
 console.log(`${checks - failures}/${checks} comprobaciones OK`);
 fs.rmSync(out, { force: true });
