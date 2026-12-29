@@ -633,8 +633,8 @@ export function RankingTab({ players, jornadas = [] }) {
       )}
       {liveInfo && <p className="hint small">🔴 En directe: ranking provisional amb els resultats de «{liveJ.name}». Serà oficial quan es tanqui la jornada.</p>}
 
-      <div className="division-ladder">
-        <h3>{t("ranking_ladder_title")}</h3>
+      <details className="division-ladder">
+        <summary>{t("ranking_ladder_title")}</summary>
         <p className="hint">{t("ranking_ladder_desc")}</p>
         {DIVISIONS.map((d, idx) => {
           const n = active.filter((p) => divisionFor(p.elo || ELO_START).key === d.key).length;
@@ -648,7 +648,7 @@ export function RankingTab({ players, jornadas = [] }) {
             </div>
           );
         })}
-      </div>
+      </details>
 
       <div className="stats-bar">
         <div><b>{stats.players}</b> {t("stats_players")}</div>
@@ -2335,7 +2335,7 @@ export function PerfilTab({ player, players, onLogout, onUpdate, onSwitch }) {
 // ---------------------------------------------------------------------------
 // Normes tab
 // ---------------------------------------------------------------------------
-function NormesTab() {
+export function NormesTab() {
   const { t, lang } = useLang();
   return (
     <div className="normes-tab">

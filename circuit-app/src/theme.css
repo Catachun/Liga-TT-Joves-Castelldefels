@@ -50,7 +50,6 @@ label{color:var(--muted)}
 .ranking-row .avatar,.ranking-row .avatar-fallback{width:38px!important;height:38px!important;border:3px solid #000;font-size:18px}
 .ranking-row .name{font-family:"Lilita One",sans-serif;font-size:18px;text-shadow:0 2px 0 #000;font-weight:400}
 .ranking-row .elo{font-size:22px;color:var(--yellow);text-shadow:0 2px 0 #000}
-.ranking-row .elo:after{content:" 🏆";font-size:15px}
 .jornada-name{font-family:"Lilita One",sans-serif;font-size:19px;text-shadow:0 2px 0 #000;flex:1 1 100%}
 .jornada-date{color:var(--yellow);font-family:"Lilita One",sans-serif}
 .jornada-status{font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;border:2px solid #000;background:#5a1f96}
@@ -109,3 +108,32 @@ input[type=checkbox],input[type=radio]{accent-color:#F5C518;width:20px;height:20
 .perfil-header .nick{color:var(--yellow)!important}
 .next-banner-link{background:none!important;border:0!important;box-shadow:none!important;color:#1A1A1A!important;text-decoration:underline;font-size:15px;padding:8px 0 0!important}
 .tab-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
+
+/* ===== Revisió visual: jornada en joc ===== */
+.back-btn{background:#1d0a33!important;color:var(--yellow)!important;border:3px solid #000!important;box-shadow:0 3px 0 #000!important;font-size:14px;padding:6px 14px!important;border-radius:20px!important;margin-bottom:8px}
+.mynext{background:linear-gradient(#ffe46b,#f5c518)!important;color:#1A1A1A!important;border:4px solid #000!important;border-radius:18px!important;box-shadow:0 6px 0 #a67c00,0 9px 0 #000!important;padding:14px 16px!important;margin:14px 0 18px!important}
+.mynext *{color:#1A1A1A!important;text-shadow:none!important}
+.mynext.now{animation:pulse 1.4s ease-in-out infinite}
+.mynext.none{background:linear-gradient(#3a1766,#2a0e47)!important;box-shadow:0 4px 0 #000!important}.mynext.none *{color:#fff!important}
+@keyframes pulse{50%{transform:scale(1.02)}}
+.group-card{background:linear-gradient(#3a1766,#2a0e47)!important;border:3px solid #000!important;border-radius:16px!important;box-shadow:0 5px 0 #000!important;padding:0 0 10px!important;overflow:hidden;margin-bottom:16px}
+.group-card>h4{background:linear-gradient(#9b4fe0,#6a25aa);margin:0 0 8px!important;padding:8px 14px;border-bottom:3px solid #000;font-size:20px;color:#fff;text-shadow:0 2px 0 #000}
+.group-card .matches,.group-card>table,.group-card>.matches{margin-left:10px;margin-right:10px}
+.standings-table{width:calc(100% - 20px)!important;margin:0 10px 8px!important;border-collapse:separate;border-spacing:0 3px}
+.standings-table td{padding:6px 8px!important;border:0!important;background:#1d0a33}
+.standings-table td:first-child{width:30px;text-align:center;font-family:"Lilita One",sans-serif;color:var(--yellow);border-radius:8px 0 0 8px}
+.standings-table td:last-child{text-align:right;font-family:"Lilita One",sans-serif;border-radius:0 8px 8px 0}
+.standings-table tr:first-child td:first-child{background:var(--yellow);color:#1A1A1A}
+.matchrow{background:#1d0a33!important;border:2px solid #000!important;border-radius:10px!important}
+.matchrow.done{border-left:6px solid #2fb85e!important}
+.matchrow .winner{color:var(--yellow)}
+.scoreinput input{width:56px!important;height:50px;font-size:26px;font-family:"Lilita One",sans-serif;text-align:center}
+.division-ladder>summary{font-family:"Lilita One",sans-serif;font-size:20px;color:var(--yellow);cursor:pointer;padding:2px 0}
+.division-ladder[open]>summary{margin-bottom:8px}
+.filters select{font-size:13px!important;padding:8px 6px!important}
+.fcard-1{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-3px)}}
+.group-card .matches{margin:0 10px!important}
+.group-card .matchrow-wrap,.group-card .matchrow{background-color:#1d0a33!important}
+.group-card .matchrow-wrap{border:2px solid #000;border-radius:10px;padding:2px;margin-bottom:6px;box-shadow:0 3px 0 #000}
+.group-card .matchrow-wrap .matchrow{border:0!important;box-shadow:none!important}
