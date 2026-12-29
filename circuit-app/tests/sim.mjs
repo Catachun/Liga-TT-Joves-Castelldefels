@@ -243,6 +243,8 @@ for (const n of [8, 12, 17, 24]) simNivellats(n, 9);
   }
   ok(bad === 0, "recomendacion: formato viable, mesas 2-9 y más mesas nunca alargan (n=3..40)");
   const p16 = R.fullPlan({ n: 16, schedule: sched, tablesChosen: null, numGroups: null });
+  const p8 = R.fullPlan({ n: 8, schedule: sched, tablesChosen: null, numGroups: null }), p9 = R.fullPlan({ n: 9, schedule: sched, tablesChosen: null, numGroups: null }), p10 = R.fullPlan({ n: 10, schedule: sched, tablesChosen: null, numGroups: null });
+  ok(p8.recommended === "suis" && p9.recommended === "suis" && p8.tablesRec >= 4 && p9.tablesRec >= 4 && p10.recommended !== "suis", "recomendacion: con 8 o 9 jugadores, sistema suizo (con mesas para una ronda)");
   ok(p16.options.length === 3 && p16.tablesRec <= 9, "recomendacion: 16 jugadores da 3 opciones");
   ok(nofit < 38, "recomendacion: hay formato que cabe en 3 h en la mayoría de casos (no caben: " + nofit + ")");
   console.log("  ejemplo 12/20/32 jugadores:", [12, 20, 32].map((n) => { const p = R.fullPlan({ n, schedule: sched, tablesChosen: null, numGroups: null }); const r = p.options.find((x) => x.format === p.recommended); return `${n}j→${p.recommended} ${p.tablesRec}t ${r.bestOf}s ${r.minutes}min`; }).join(" | "));

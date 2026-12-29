@@ -81,7 +81,10 @@ export function planOptions({ n, tables, minutes, numGroups }) {
     const pick = ok || cands[cands.length - 1]; // si no hi cap, el més ràpid (3 sets)
     return { format, numGroups: g, bestOf: pick.bestOf, minutes: pick.minutes, fits: !!ok, viable: viable(format, n, tables) };
   });
-  const recommended = options.find((o) => o.fits && o.viable)
+  // Criteri de David: amb 8 o 9 jugadors, sistema suís
+  const swissPreferred = n >= 8 && n <= 9 ? options.find((o) => o.format === "suis" && o.viable) : null;
+  const recommended = swissPreferred
+    || options.find((o) => o.fits && o.viable)
     || [...options].filter((o) => o.viable).sort((a, b) => a.minutes - b.minutes)[0]
     || options[0];
   return { options, recommended: recommended.format, bestOf: recommended.bestOf, numGroups: recommended.numGroups };
