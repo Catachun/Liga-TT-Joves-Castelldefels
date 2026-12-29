@@ -26,7 +26,7 @@ import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, players
 import { eloSeries, headToHead, summary as statsSummary } from "./stats";
 import { nextFor, nowPlaying, pendingMatches, recentResults, liveJornada } from "./live";
 import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
-import { fullPlan, MIN_TABLES, MAX_TABLES } from "./recommend";
+import { fullPlan, estimateFormat, swissRoundsThatFit, MIN_TABLES, MAX_TABLES } from "./recommend";
 import { MAX_PARTICIPANTS, FINAL_SPOTS, MAX_WAITLIST, VENUES, JORNADA_PRICE, TABLES_AVAILABLE, AFI_LICENSE_PRICE, JOTFORM_FEDERATION_URL, resolvePin, scheduleForDate } from "./config";
 import {
   ELO_START,
@@ -940,7 +940,7 @@ function JornadaEditor({ admin, jornada }) {
 
 const PLAN_NAMES = { grups: "Grups + Quadre Or/Plata", nivellats: "Grups nivellats", suis: "Sistema suís" };
 
-function JornadaDetail({ jornada, player, players, admin, onBack }) {
+export function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const { t, lang } = useLang();
   const [phaseSel, setPhaseSel] = useState(null);
   // phases that already have data; the one in progress is shown by default, the others are read-only
@@ -970,10 +970,19 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
   const [tablesSel, setTablesSel] = useState(null); // null = follow the recommendation
   const nPlayers = (jornada.participants || []).length;
   const plan = fullPlan({ n: Math.max(2, nPlayers), schedule: jornada.schedule || scheduleForDate(jornada.date), tablesChosen: tablesSel, numGroups: groupsSel });
+  const [formatSel, setFormatSel] = useState(null); // null = follow the recommendation
   const bestOfChosen = bestOfSel ?? plan.bestOf;
   const groupsChosen = groupsSel ?? rec.numGroups;
   const tablesChosen = tablesSel ?? plan.tablesRec;
   const jornadaTables = jornada.tables || TABLES_AVAILABLE; // taules amb què es va muntar aquesta jornada
+  const formatChosen = formatSel ?? plan.recommended;
+  const chosenOpt = plan.options.find((o) => o.format === formatChosen) || plan.options[0];
+  const setsChosen = bestOfSel ?? chosenOpt.bestOf;
+  const nP = Math.max(2, nPlayers);
+  const chosenRounds = formatChosen === "suis" ? swissRoundsThatFit(nP, tablesChosen, setsChosen, plan.minutes) : null;
+  const chosenMinutes = formatChosen === "suis"
+    ? chosenRounds * Math.ceil(Math.floor(nP / 2) / tablesChosen) * (setsChosen === 3 ? 10 : 14)
+    : estimateFormat(formatChosen, nP, tablesChosen, setsChosen, groupsChosen);
 
   const participants = jornada.participants || [];
   const waitlist = jornada.waitlist || [];
@@ -1412,66 +1421,74 @@ function JornadaDetail({ jornada, player, players, admin, onBack }) {
           {(admin?.type === "master" || admin?.type === "venue") && participants.length >= 3 && (
             <div className="start-tournament-box">
               <h4>{t("start_tournament_title")}</h4>
-              <p>{t("choose_format", { n: participants.length })}</p>
-              <div className="plan-box">
-                <p className="plan-title">
-                  📋 Amb {participants.length} jugadors i {Math.floor(plan.minutes / 60)} h {plan.minutes % 60 ? `${plan.minutes % 60} min` : ""} de joc:
-                  recomanem <b>{PLAN_NAMES[plan.recommended]}</b> amb <b>{plan.tablesRec} taules</b>
-                  {plan.recommended === "suis" ? `, ${plan.rounds} rondes` : ""}, partits al millor de {plan.bestOf} sets.
-                </p>
-                <ul className="plan-list">
-                  {plan.options.map((o) => (
-                    <li key={o.format} className={o.format === plan.recommended ? "rec" : ""}>
-                      <b>{PLAN_NAMES[o.format]}</b>: ~{Math.floor(o.minutes / 60)} h {o.minutes % 60} min · {o.format === "suis" ? `${o.rounds} rondes · ` : ""}{o.bestOf} sets ·{" "}
-                      {!o.viable ? `no hi cap amb ${plan.tables} taules (calen ${Math.floor(participants.length / 2)})` : o.fits ? "✅ hi cap" : "⚠️ no hi cap en l'horari"}
-                      {o.format === plan.recommended ? " ⭐" : ""}
-                    </li>
-                  ))}
+              <div className="start-reco">
+                <div className="start-reco-top">
+                  <span className="start-reco-label">{formatChosen === plan.recommended ? "⭐ Recomanat" : "Triat per tu"} · {participants.length} jugadors</span>
+                  <b className="start-reco-name">{PLAN_NAMES[formatChosen]}</b>
+                </div>
+                <ul className="start-reco-facts">
+                  {formatChosen === "suis" && <li>🔁 {chosenRounds} rondes</li>}
+                  {formatChosen !== "suis" && <li>👥 {groupsChosen} grup{groupsChosen > 1 ? "s" : ""}{formatChosen === "grups" ? " + Quadre Or/Plata" : ""}</li>}
+                  <li>🏓 Partits al millor de {setsChosen} sets</li>
+                  <li>🪑 {tablesChosen} taules</li>
+                  <li>⏱️ ~{Math.floor(chosenMinutes / 60)} h {chosenMinutes % 60} min de {Math.floor(plan.minutes / 60)} h {plan.minutes % 60 ? `${plan.minutes % 60} min` : ""} {chosenMinutes <= plan.minutes - 10 ? "✅" : "⚠️ no hi cap"}</li>
                 </ul>
-                <label className="tourney-opt">
-                  Taules que muntes
-                  <select value={tablesChosen} onChange={(e) => setTablesSel(Number(e.target.value))}>
-                    {Array.from({ length: MAX_TABLES - MIN_TABLES + 1 }, (_, i) => MIN_TABLES + i).map((tb) => (
-                      <option key={tb} value={tb}>{tb}{tb === plan.tablesRec ? " (recomanat)" : ""}</option>
-                    ))}
-                  </select>
-                </label>
-                <p className="hint small">Estimació aproximada. Amb més taules del recomanat gairebé no s'estalvia temps.</p>
+                {!chosenOpt.viable && <p className="hint">El suís necessita {Math.floor(participants.length / 2)} taules com a mínim. Puja les taules o tria un altre format.</p>}
+                <button className="start-go" disabled={busy || !chosenOpt.viable} onClick={() => startTournament(formatChosen)}>▶ Començar la jornada</button>
               </div>
-              <label className="tourney-opt">
-                Partits al millor de
-                <select value={bestOfChosen} onChange={(e) => setBestOfSel(Number(e.target.value))}>
-                  <option value={3}>3 sets (més ràpid)</option>
-                  <option value={5}>5 sets</option>
-                </select>
-              </label>
-              <label className="tourney-opt">
-                Nombre de grups
-                <select value={groupsChosen} onChange={(e) => setGroupsSel(Number(e.target.value))}>
-                  {Array.from({ length: Math.max(1, Math.min(10, Math.floor(participants.length / 2))) }, (_, i) => i + 1).map((g) => (
-                    <option key={g} value={g}>{g}{g === rec.numGroups ? " (recomanat)" : ""}</option>
-                  ))}
-                </select>
-              </label>
-              <details className="seed-adjust">
-                <summary>Ajustar nivell per al sorteig (opcional)</summary>
-                <p className="hint small">Surt l'ELO actual. Canvia'l només per a qui estigui mal situat al rànquing (només afecta el sorteig, no l'ELO). Els del mateix email no aniran al mateix grup.</p>
-                {participants
-                  .map((p) => ({ id: p.playerId, name: playerById(p.playerId)?.name || "?", elo: Math.round(seedAdj[p.playerId] ?? (playerById(p.playerId)?.elo || ELO_START)) }))
-                  .sort((x, y) => y.elo - x.elo)
-                  .map((r) => (
-                    <label key={r.id} className="tourney-opt">
-                      {r.name}
-                      <input type="number" style={{ width: 80 }} value={r.elo} onChange={(e) => setSeedAdj({ ...seedAdj, [r.id]: Number(e.target.value) })} />
+              <details className="start-change">
+                <summary>Canviar format, sets o taules</summary>
+                <div className="start-change-body">
+                  {plan.options.map((o) => (
+                    <label key={o.format} className={`start-opt ${o.format === formatChosen ? "on" : ""}`}>
+                      <input type="radio" name="fmt" checked={o.format === formatChosen} onChange={() => setFormatSel(o.format)} />
+                      <span>
+                        <b>{PLAN_NAMES[o.format]}</b>{o.format === plan.recommended ? " ⭐" : ""}
+                        <small>~{Math.floor(o.minutes / 60)} h {o.minutes % 60} min{o.format === "suis" ? ` · ${o.rounds} rondes` : ""} · {!o.viable ? `calen ${Math.floor(participants.length / 2)} taules` : o.fits ? "hi cap" : "no hi cap en l'horari"}</small>
+                      </span>
                     </label>
                   ))}
+                  <label className="tourney-opt">
+                    Partits al millor de
+                    <select value={setsChosen} onChange={(e) => setBestOfSel(Number(e.target.value))}>
+                      <option value={3}>3 sets (més ràpid)</option>
+                      <option value={5}>5 sets</option>
+                    </select>
+                  </label>
+                  <label className="tourney-opt">
+                    Taules que muntes
+                    <select value={tablesChosen} onChange={(e) => setTablesSel(Number(e.target.value))}>
+                      {Array.from({ length: MAX_TABLES - MIN_TABLES + 1 }, (_, i) => MIN_TABLES + i).map((tb) => (
+                        <option key={tb} value={tb}>{tb}{tb === plan.tablesRec ? " (recomanat)" : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {formatChosen !== "suis" && (
+                    <label className="tourney-opt">
+                      Nombre de grups
+                      <select value={groupsChosen} onChange={(e) => setGroupsSel(Number(e.target.value))}>
+                        {Array.from({ length: Math.max(1, Math.min(10, Math.floor(participants.length / 2))) }, (_, i) => i + 1).map((g) => (
+                          <option key={g} value={g}>{g}{g === rec.numGroups ? " (recomanat)" : ""}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <details className="seed-adjust">
+                    <summary>Ajustar nivell per al sorteig (opcional)</summary>
+                    <p className="hint small">Surt l'ELO actual. Canvia'l només per a qui estigui mal situat al rànquing (només afecta el sorteig, no l'ELO). Els del mateix email no aniran al mateix grup.</p>
+                    {participants
+                      .map((p) => ({ id: p.playerId, name: playerById(p.playerId)?.name || "?", elo: Math.round(seedAdj[p.playerId] ?? (playerById(p.playerId)?.elo || ELO_START)) }))
+                      .sort((x, y) => y.elo - x.elo)
+                      .map((r) => (
+                        <label key={r.id} className="tourney-opt">
+                          {r.name}
+                          <input type="number" style={{ width: 80 }} value={r.elo} onChange={(e) => setSeedAdj({ ...seedAdj, [r.id]: Number(e.target.value) })} />
+                        </label>
+                      ))}
+                  </details>
+                  <p className="hint small">Temps estimat aproximat. Amb més taules del recomanat gairebé no s'estalvia temps.</p>
+                </div>
               </details>
-              <p className="hint">
-                Durada estimada (grups + quadres, {tablesChosen} taules): ~{Math.floor(estimateMinutes(participants.length, groupsChosen, bestOfChosen, tablesChosen) / 60)} h {estimateMinutes(participants.length, groupsChosen, bestOfChosen, tablesChosen) % 60} min
-              </p>
-              <button onClick={() => startTournament("grups")}>{t("format_grups")}{plan.recommended === "grups" ? " ⭐" : ""}</button>
-              <button onClick={() => startTournament("suis")}>{t("format_suis")}{plan.recommended === "suis" ? " ⭐" : ""}</button>
-              <button onClick={() => startTournament("nivellats")}>{t("format_nivellats")}{plan.recommended === "nivellats" ? " ⭐" : ""}</button>
             </div>
           )}
         </div>
