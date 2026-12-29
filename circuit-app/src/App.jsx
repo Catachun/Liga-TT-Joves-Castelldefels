@@ -776,6 +776,58 @@ function RankingTab({ players, jornadas = [] }) {
 // ---------------------------------------------------------------------------
 // Jornades tab (list) + detail
 // ---------------------------------------------------------------------------
+export function JornadesCalendar({ jornadas, onPick }) {
+  const { lang } = useLang();
+  const loc = lang === "es" ? "es-ES" : lang === "en" ? "en-GB" : "ca-ES";
+  const sorted = jornadas.slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const first = sorted.find((j) => (j.date || "") >= todayStr) || sorted[sorted.length - 1];
+  const [ym, setYm] = useState(() => {
+    const d = (first?.date || todayStr).slice(0, 7).split("-");
+    return { y: +d[0], m: +d[1] - 1 };
+  });
+  const byDate = {};
+  jornadas.forEach((j) => { if (j.date) (byDate[j.date] = byDate[j.date] || []).push(j); });
+  const daysInMonth = new Date(ym.y, ym.m + 1, 0).getDate();
+  const offset = (new Date(ym.y, ym.m, 1).getDay() + 6) % 7; // Monday first
+  const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  const pad = (n) => String(n).padStart(2, "0");
+  const move = (d) => setYm(({ y, m }) => { const x = new Date(y, m + d, 1); return { y: x.getFullYear(), m: x.getMonth() }; });
+  const monthLabel = new Date(ym.y, ym.m, 1).toLocaleDateString(loc, { month: "long", year: "numeric" });
+  const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(loc, { weekday: "narrow" }));
+  const inMonth = sorted.filter((j) => (j.date || "").startsWith(`${ym.y}-${pad(ym.m + 1)}`));
+  return (
+    <div className="calendar-box">
+      <div className="calendar-nav">
+        <button className="smallbtn" onClick={() => move(-1)}>‹</button>
+        <span className="calendar-month" style={{ textTransform: "capitalize" }}>{monthLabel}</span>
+        <button className="smallbtn" onClick={() => move(1)}>›</button>
+      </div>
+      <div className="calendar-grid calendar-weekdays">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
+      <div className="calendar-grid">
+        {cells.map((d, i) => {
+          if (!d) return <div key={i} className="calendar-cell empty" />;
+          const ds = `${ym.y}-${pad(ym.m + 1)}-${pad(d)}`;
+          const js = byDate[ds];
+          return (
+            <div key={i} className={`calendar-cell${js ? " has-jornada" : ""}${ds === todayStr ? " today" : ""}`} onClick={js ? () => onPick(js[0].id) : undefined}>
+              {d}{js && <span className="calendar-dot" />}
+            </div>
+          );
+        })}
+      </div>
+      <ul className="jornada-list" style={{ marginTop: 12 }}>
+        {inMonth.map((j) => (
+          <li key={j.id} className="jornada-row" onClick={() => onPick(j.id)}>
+            <span className="jornada-name">{j.name}</span>
+            <span className="jornada-date">{j.date}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
   const { t } = useLang();
   const [selected, setSelected] = useState(null);
@@ -866,7 +918,9 @@ function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
         </div>
       )}
 
-      {jornadas.length === 0 ? (
+      {view === "calendar" ? (
+        <JornadesCalendar jornadas={jornadas} onPick={setSelected} />
+      ) : jornadas.length === 0 ? (
         <p className="empty">{t("no_jornades")}</p>
       ) : (
         <ul className="jornada-list">
@@ -2074,8 +2128,10 @@ function ProfileStats({ player, players }) {
   );
 }
 
-function PerfilTab({ player, players, onLogout, onUpdate }) {
+export function PerfilTab({ player, players, onLogout, onUpdate, onSwitch }) {
   const { t } = useLang();
+  const famEmail = (player.familyEmail || "").replace(/\s+/g, "").toLowerCase();
+  const siblings = famEmail ? players.filter((x) => x.active !== false && x.id !== player.id && (x.familyEmail || "").replace(/\s+/g, "").toLowerCase() === famEmail) : [];
   const photoInput = useRef(null);
   const [savingPhoto, setSavingPhoto] = useState(false);
 
@@ -2233,6 +2289,20 @@ function PerfilTab({ player, players, onLogout, onUpdate }) {
           </ul>
         )}
       </div>
+
+      {siblings.length > 0 && (
+        <div className="family-card card">
+          <h4>{t("perfil_switch")}</h4>
+          <ul className="family-switch-list">
+            {siblings.map((x) => (
+              <li key={x.id}>
+                <span className="inscrit-name">{x.name}</span>
+                <button className="smallbtn" onClick={() => { onSwitch(x); window.scrollTo(0, 0); }}>{t("perfil_switch_btn")}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <button className="logout-btn" onClick={onLogout}>{t("perfil_logout")}</button>
     </div>
@@ -3004,7 +3074,7 @@ function AppShell() {
           />
         )}
         {tab === "perfil" && liveePlayer && (
-          <PerfilTab player={liveePlayer} players={players} onLogout={() => setPlayer(null)} onUpdate={setPlayer} />
+          <PerfilTab key={liveePlayer.id} player={liveePlayer} players={players} onLogout={() => setPlayer(null)} onUpdate={setPlayer} onSwitch={setPlayer} />
         )}
         {tab === "normes" && <NormesTab />}
         {tab === "admin" && (
