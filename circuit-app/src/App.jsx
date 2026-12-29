@@ -563,7 +563,7 @@ function LoginScreen({ onLogin, jornadas }) {
 // ---------------------------------------------------------------------------
 // Ranking tab
 // ---------------------------------------------------------------------------
-function RankingTab({ players, jornadas = [] }) {
+export function RankingTab({ players, jornadas = [] }) {
   const { t } = useLang();
   // live (provisional) ranking: replay the matches of the jornada in progress on top of the official ELO
   const liveJ = jornadas.find((j) => !j.isTest && !["inscripcio", "tancada"].includes(j.status));
@@ -598,6 +598,10 @@ function RankingTab({ players, jornadas = [] }) {
   const rankedList = filtered.filter(hasPlayed);
   const unrankedList = filtered.filter((p) => !hasPlayed(p));
 
+  const noFilter = !filterClub && !filterHand && !filterStyle;
+  const podium = noFilter && rankedList.length >= 3 ? rankedList.slice(0, 3) : [];
+  const listStart = podium.length;
+
   const stats = {
     players: active.length,
     matches: active.reduce((s, p) => s + (p.played || 0), 0) / 2,
@@ -610,6 +614,22 @@ function RankingTab({ players, jornadas = [] }) {
         <h2>{t("ranking_title")}</h2>
         <button onClick={() => setShowCalc(true)}>{t("calc_btn")}</button>
       </div>
+      {podium.length === 3 && (
+        <div className="podium">
+          {[1, 0, 2].map((idx) => {
+            const p = podium[idx];
+            const dv = divisionFor(p.elo || ELO_START);
+            return (
+              <div key={p.id} className={`fcard fcard-${idx + 1}`} onClick={() => setViewId(p.id)}>
+                <div className="fcard-top"><b>{Math.round(p.elo || ELO_START)}</b><span>{dv.icon}</span></div>
+                <SafeImg src={p.selfieUrl || p.photoURL} name={p.name} className="fcard-photo" />
+                <div className="fcard-name">{p.name}</div>
+                <div className="fcard-pos">#{idx + 1}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {liveInfo && <p className="hint small">🔴 En directe: ranking provisional amb els resultats de «{liveJ.name}». Serà oficial quan es tanqui la jornada.</p>}
 
       <div className="division-ladder">
@@ -659,7 +679,8 @@ function RankingTab({ players, jornadas = [] }) {
         <p className="empty">{active.length ? t("no_match_filter") : t("no_players")}</p>
       ) : (
         <ol className="ranking-list">
-          {rankedList.map((p, i) => {
+          {rankedList.slice(listStart).map((p, i0) => {
+            const i = i0 + listStart;
             const div = divisionFor(p.elo || ELO_START);
             return (
               <li key={p.id} className="ranking-row" style={{ cursor: "pointer" }} onClick={() => setViewId(p.id)}>
@@ -828,7 +849,7 @@ export function JornadesCalendar({ jornadas, onPick }) {
   );
 }
 
-function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
+export function JornadesTab({ player, players, jornadas, loadHistoric, admin }) {
   const { t } = useLang();
   const [selected, setSelected] = useState(null);
   const [view, setView] = useState("list");

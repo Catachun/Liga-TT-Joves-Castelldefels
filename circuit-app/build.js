@@ -27,10 +27,11 @@ esbuild
     // a sibling .css automatically when using outdir; with a single
     // outfile we build it explicitly here).
     return esbuild.build({
-      entryPoints: ["src/style.css"],
+      entryPoints: ["src/all.css"],
       bundle: true,
       outfile: "public/bundle.css",
       minify: true,
+      external: ["/fonts/*"],
     });
   })
   .then(() => {

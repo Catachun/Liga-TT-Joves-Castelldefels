@@ -1,0 +1,98 @@
+/* ===== Tema "Arena" — estil joc (Clash-like) + cromos. Només visual. ===== */
+@font-face{font-family:"Lilita One";src:url("/fonts/lilita-one.woff2") format("woff2");font-display:swap}
+:root{--bg:#1d0a33;--card:#321257;--text:#fff;--muted:#c3a8e6;--ink:#000;--gold1:#ffe46b;--gold2:#e0a800;--edge:#000}
+html,body{background:linear-gradient(#4a1a7a,#2a0e47 55%,#1d0a33) fixed;font-family:"DM Sans",sans-serif}
+h1,h2,h3,h4,.elopill,.pos,.elo{font-family:"Lilita One","Bebas Neue",sans-serif;font-weight:400;letter-spacing:.3px}
+h2{font-size:30px;color:#fff;text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;margin-bottom:14px}
+h3{font-size:22px;color:var(--yellow);text-shadow:0 2px 0 #000}
+h4{font-size:18px;color:var(--yellow);text-shadow:0 2px 0 #000}
+
+/* capçalera i navegació */
+.app-header{background:linear-gradient(#7B2FBE,#4a1a7a);border-bottom:4px solid #000;box-shadow:0 3px 0 var(--yellow)}
+.app-header h1{font-size:26px;color:#fff;text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000}
+.club-label{color:var(--yellow)!important}
+.tab-nav{background:linear-gradient(#2a0e47,#14061f);border-top:4px solid #000;padding:0 6px calc(8px + env(safe-area-inset-bottom));gap:4px;align-items:flex-end}
+.tab-nav button{font-family:"Lilita One",sans-serif;font-weight:400;font-size:13px;color:#c3a8e6;background:none;border:3px solid transparent;border-radius:14px;padding:8px 2px 6px;box-shadow:none;text-shadow:0 1px 0 #000}
+.tab-nav button.active{color:var(--yellow);background:linear-gradient(#9b4fe0,#6a25aa);border-color:#000;margin-top:-14px;padding-top:12px;box-shadow:0 4px 0 #000,inset 0 3px 0 #ffffff55}
+.tab-content{padding:16px 14px 100px}
+
+/* botons */
+button{font-family:"Lilita One",sans-serif;font-weight:400;letter-spacing:.3px;background:linear-gradient(#ffe46b,#f5c518);color:#1A1A1A;border:3px solid #000;border-radius:14px;padding:11px 14px;font-size:16px;box-shadow:0 5px 0 #a67c00,0 7px 0 #000;transition:transform .06s,box-shadow .06s}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #a67c00,0 3px 0 #000}
+button:disabled{filter:grayscale(.8);opacity:.6}
+button.ghost,button.ghost2,button.secondary,.linkbtn,.langbtn,.removebtn,.editbtn,.view-switch button,.viewbtn,.choicebtn{background:linear-gradient(#5a1f96,#3a1766);color:#fff;border:3px solid #000;box-shadow:0 4px 0 #000;font-size:13px;padding:8px 10px;text-decoration:none}
+.view-switch button.active,.viewbtn.active,.choicebtn.active,.langbtn.active{background:linear-gradient(#ffe46b,#f5c518);color:#1A1A1A}
+.smallbtn,button.small{font-size:13px;padding:7px 12px;box-shadow:0 4px 0 #a67c00,0 6px 0 #000}
+.delbtn,.deljornada-btn{background:linear-gradient(#ff7a7a,#c0392b);color:#fff;border-color:#000;box-shadow:0 4px 0 #6b1b12,0 6px 0 #000}
+.logout-btn{background:linear-gradient(#5a1f96,#3a1766);color:#fff}
+.paidbtn{background:linear-gradient(#7ef0a3,#2fb85e)}
+.unpaidbtn{background:linear-gradient(#b98cf0,#7B2FBE);color:#fff}
+
+/* camps */
+input,select,textarea{font-family:"DM Sans",sans-serif;background:#1d0a33!important;color:#fff!important;border:3px solid #000!important;border-radius:12px!important;box-shadow:inset 0 3px 0 #0006}
+input::placeholder{color:#9b84c2}
+label{color:var(--muted)}
+
+/* targetes */
+.card,.infobox,.quota-card,.calendar-box,.calc-card,.stats-card,.feed-card,.hof-card,.monthly-card,.family-card,.formatchoice,.notify-banner,.bracket-card,.division-ladder,.stats-bar,.qr-box,.mvp-box,.playerinfo-box,.admin-box,.plan-box,.start-reco{background:linear-gradient(#3a1766,#2a0e47)!important;border:3px solid #000!important;border-radius:16px!important;box-shadow:0 5px 0 #000,inset 0 3px 0 #ffffff22!important}
+.quota-card{border-color:var(--yellow)!important}
+.stats-bar{display:flex;justify-content:space-around;padding:10px;margin:12px 0;font-family:"Lilita One",sans-serif}
+.stats-bar b{color:var(--yellow);font-size:20px;display:block;text-align:center}
+.division-ladder{padding:12px;margin-bottom:14px}
+.start-reco{padding:14px}
+.matchrow,.checkin-list li,.family-switch-list li,.zones-ref-list li,.quota-summary-list li,.monthly-list li,.hof-row,.byerow,.statgrid>div{background:#1d0a33!important;border:2px solid #000;border-radius:10px;box-shadow:0 3px 0 #000}
+
+/* llistes: rànquing i jornades com fitxes */
+.ranking-list,.jornada-list{gap:9px!important}
+.ranking-row,.jornada-row,.jornada-list li{background:linear-gradient(#3a1766,#2a0e47)!important;border:3px solid #000!important;border-radius:13px!important;box-shadow:0 4px 0 #000,inset 0 3px 0 #ffffff22;padding:9px 11px!important}
+.ranking-row .pos{width:36px;height:36px;border-radius:9px;border:3px solid #000;background:#1d0a33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:inset 0 -3px 0 #0006;flex-shrink:0}
+.ranking-row .avatar,.ranking-row .avatar-fallback{width:38px!important;height:38px!important;border:3px solid #000;font-size:18px}
+.ranking-row .name{font-family:"Lilita One",sans-serif;font-size:18px;text-shadow:0 2px 0 #000;font-weight:400}
+.ranking-row .elo{font-size:22px;color:var(--yellow);text-shadow:0 2px 0 #000}
+.ranking-row .elo:after{content:" 🏆";font-size:15px}
+.jornada-name{font-family:"Lilita One",sans-serif;font-size:19px;text-shadow:0 2px 0 #000;flex:1 1 100%}
+.jornada-date{color:var(--yellow);font-family:"Lilita One",sans-serif}
+.jornada-status{font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;border:2px solid #000;background:#5a1f96}
+.status-inscripcio{background:#2fb85e!important}.status-tancada{background:#6c7580!important}
+.jornada-count{margin-left:auto;font-size:12px;color:var(--muted)}
+
+/* podi de cromos */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:6px;margin:6px 0 18px}
+.fcard{position:relative;flex:1;max-width:112px;padding:10px 8px 22px;text-align:center;color:#1A1A1A;clip-path:polygon(50% 0,100% 7%,100% 78%,50% 100%,0 78%,0 7%);cursor:pointer;filter:drop-shadow(0 4px 0 #000)}
+.fcard-1{background:linear-gradient(160deg,#fff1a8,#f5c518 45%,#b88700);padding-top:16px;padding-bottom:30px;order:0}
+.fcard-2{background:linear-gradient(160deg,#f3f6f9,#aab3bd 45%,#6c7580);margin-bottom:-14px}
+.fcard-3{background:linear-gradient(160deg,#f0b27a,#c97b3a 45%,#7a4116);margin-bottom:-14px}
+.fcard-top{display:flex;justify-content:space-between;align-items:center;padding:0 6px;font-family:"Lilita One",sans-serif}
+.fcard-top b{font-size:26px;font-weight:400;line-height:1}.fcard-top span{font-size:15px}
+.fcard-photo{width:62px!important;height:62px!important;border-radius:50%!important;border:3px solid #000;object-fit:cover;margin:6px auto 4px;display:flex!important;align-items:center;justify-content:center;background:#7B2FBE;color:#fff;font-size:26px}
+.fcard-1 .fcard-photo{width:74px!important;height:74px!important}
+.fcard-name{font-family:"Lilita One",sans-serif;font-size:16px;line-height:1.05;border-top:2px solid #0005;padding-top:3px;margin:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcard-pos{font-family:"Lilita One",sans-serif;font-size:12px;opacity:.7}
+
+/* perfil = cromo daurat */
+.perfil-header{background:linear-gradient(160deg,#fff1a8,#f5c518 45%,#b88700);color:#1A1A1A;border:4px solid #000;border-radius:20px;box-shadow:0 6px 0 #000,inset 0 4px 0 #fff8;padding:16px;text-align:center;position:relative}
+.perfil-header h2{color:#1A1A1A;text-shadow:none;font-size:34px;margin:6px 0 2px}
+.perfil-header .nick{color:#5a1f96}
+.perfil-avatar{width:120px!important;height:120px!important;border-radius:50%!important;border:4px solid #000;object-fit:cover;margin:0 auto;display:flex!important;align-items:center;justify-content:center;background:radial-gradient(circle,#b98cf0,#5a1f96);color:#fff;font-size:52px;box-shadow:0 4px 0 #000}
+.division-badge{font-family:"Lilita One",sans-serif;font-size:18px}
+.elo-line{background:#1A1A1A;color:var(--yellow);border-radius:10px;border:3px solid #000;padding:6px;font-family:"Lilita One",sans-serif;font-size:19px;margin-top:8px}
+.photo-btn{margin:6px 0}
+.stats-row{display:flex;gap:10px;margin:14px 0}
+.stats-row div{flex:1;text-align:center;background:linear-gradient(#3a1766,#2a0e47);border:3px solid #000;border-radius:12px;box-shadow:0 4px 0 #000;padding:8px;font-size:12px;color:var(--muted)}
+.stats-row b{display:block;font-family:"Lilita One",sans-serif;font-size:28px;color:var(--yellow);font-weight:400;text-shadow:0 2px 0 #000}
+.trophies,.badges-box,.history-box,.elochart-box,.h2h-box{margin-top:18px}
+.badge{background:linear-gradient(#9b4fe0,#5a1f96)!important;border:3px solid #000!important;border-radius:12px!important;box-shadow:0 4px 0 #000,inset 0 3px 0 #fff4}
+.badge-name{color:#fff!important;font-family:"Lilita One",sans-serif;text-shadow:0 1px 0 #000}
+.history-list li{background:linear-gradient(#3a1766,#2a0e47)!important;border:3px solid #000;border-radius:12px;box-shadow:0 3px 0 #000}
+
+/* modals i avisos */
+.modal,.modal-card{background:linear-gradient(#3a1766,#1d0a33)!important;border:4px solid #000!important;border-bottom:0!important;border-top:4px solid var(--yellow)!important;box-shadow:0 -4px 0 #000}
+.notify-banner{border-color:var(--yellow)!important}
+.hint,.muted{color:var(--muted)}
+.tag{background:#1d0a33;color:var(--yellow);border:2px solid #000}
+.empty{color:var(--muted)}
+.loading-screen{color:var(--yellow);font-family:"Lilita One",sans-serif}
+.login-screen h1{font-size:40px;color:#fff;text-shadow:0 3px 0 #000,3px 0 0 #000,-3px 0 0 #000,0 -3px 0 #000}
+.login-form input,.login-step select{padding:14px}
+.perfil-header .division-badge{color:#1A1A1A;text-shadow:none}
+.perfil-header .tag{color:#1A1A1A;background:#fff8}
