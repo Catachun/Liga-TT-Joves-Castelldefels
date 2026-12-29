@@ -33,7 +33,9 @@ export default function Cromo({ player }) {
   for (let i = hist.length - 1; i >= 0 && hist[i].result === "win"; i--) ratxa++;
   const forma = hist.slice(-5).map((m) => m.result === "win");
   const foto = player.selfieUrl || player.photoURL;
-  const [prenom, ...resta] = String(player.name || "").trim().split(/\s+/);
+  const PART = ["van", "der", "de", "del", "la", "i", "den", "von"];
+  const titol = (w) => (w ? (PART.includes(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()) : w);
+  const [prenom, ...resta] = String(player.name || "").trim().split(/\s+/).map(titol);
   const gran = resta.length ? resta.join(" ") : prenom;
   const clip = `cromo-${player.id}`;
   const stats = [

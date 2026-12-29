@@ -1,7 +1,8 @@
 /* ===== Tema "Arena" — estil joc (Clash-like) + cromos. Només visual. ===== */
 @font-face{font-family:"Lilita One";src:url("/fonts/lilita-one.woff2") format("woff2");font-display:swap}
 :root{--bg:#1d0a33;--card:#321257;--text:#fff;--muted:#c3a8e6;--ink:#000;--gold1:#ffe46b;--gold2:#e0a800;--edge:#000}
-html,body{background:linear-gradient(#4a1a7a,#2a0e47 55%,#1d0a33) fixed;font-family:"DM Sans",sans-serif}
+html{background-color:#1d0a33;min-height:100%}
+body{background:linear-gradient(#4a1a7a,#2a0e47 55%,#1d0a33) fixed #1d0a33;font-family:"DM Sans",sans-serif}
 h1,h2,h3,h4,.elopill,.pos,.elo{font-family:"Lilita One","Bebas Neue",sans-serif;font-weight:400;letter-spacing:.3px}
 h2{font-size:30px;color:#fff;text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;margin-bottom:14px}
 h3{font-size:22px;color:var(--yellow);text-shadow:0 2px 0 #000}
@@ -106,3 +107,5 @@ input[type=checkbox],input[type=radio]{accent-color:#F5C518;width:20px;height:20
 .perfil-header .perfil-avatar,.perfil-header .division-badge,.perfil-header .elo-line{display:none!important}
 .perfil-header h2{color:#fff!important;font-size:24px!important;text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000!important;margin:4px 0!important}
 .perfil-header .nick{color:var(--yellow)!important}
+.next-banner-link{background:none!important;border:0!important;box-shadow:none!important;color:#1A1A1A!important;text-decoration:underline;font-size:15px;padding:8px 0 0!important}
+.tab-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
