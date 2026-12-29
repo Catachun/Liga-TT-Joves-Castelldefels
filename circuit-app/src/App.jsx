@@ -21,6 +21,7 @@ import {
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
 import { useLang, LangProvider } from "./i18n";
+import Cromo from "./Cromo";
 import { getFaq, FAQ_TITLE } from "./faq";
 import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, playersWithoutEmail } from "./dedupe";
 import { eloSeries, headToHead, summary as statsSummary } from "./stats";
@@ -2212,6 +2213,7 @@ export function PerfilTab({ player, players, onLogout, onUpdate, onSwitch }) {
 
   return (
     <div className="perfil-tab">
+      <div className="cromo-wrap"><Cromo player={player} /></div>
       <div className="perfil-header">
         {(player.selfieUrl || player.photoURL) ? (
           <SafeImg src={player.selfieUrl || player.photoURL} name={player.name} className="perfil-avatar" onClick={() => photoInput.current?.click()} />
