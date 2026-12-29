@@ -31,7 +31,7 @@ esbuild
       bundle: true,
       outfile: "public/bundle.css",
       minify: true,
-      external: ["/fonts/*"],
+      external: ["/fonts/*", "/logo.png"],
     });
   })
   .then(() => {

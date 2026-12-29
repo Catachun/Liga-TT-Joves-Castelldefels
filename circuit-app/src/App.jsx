@@ -205,7 +205,7 @@ function pickNextJornada(jornadas) {
     .sort((a, b) => (a.date || "").localeCompare(b.date || ""))[0];
 }
 
-function LoginScreen({ onLogin, jornadas }) {
+export function LoginScreen({ onLogin, jornadas }) {
   const { t, lang, setLang } = useLang();
   const [step, setStep] = useState("welcome"); // welcome -> email -> picker|new
   const [clubMember, setClubMember] = useState(false);
@@ -822,7 +822,7 @@ export function JornadesCalendar({ jornadas, onPick }) {
     <div className="calendar-box">
       <div className="calendar-nav">
         <button className="smallbtn" onClick={() => move(-1)}>‹</button>
-        <span className="calendar-month" style={{ textTransform: "capitalize" }}>{monthLabel}</span>
+        <span className="calendar-month">{monthLabel}</span>
         <button className="smallbtn" onClick={() => move(1)}>›</button>
       </div>
       <div className="calendar-grid calendar-weekdays">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
