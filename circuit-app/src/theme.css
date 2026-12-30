@@ -131,7 +131,8 @@ input[type=checkbox],input[type=radio]{accent-color:#F5C518;width:20px;height:20
 .scoreinput input{width:56px!important;height:50px;font-size:26px;font-family:"Lilita One",sans-serif;text-align:center}
 .division-ladder>summary{font-family:"Lilita One",sans-serif;font-size:20px;color:var(--yellow);cursor:pointer;padding:2px 0}
 .division-ladder[open]>summary{margin-bottom:8px}
-.filters select{font-size:13px!important;padding:8px 6px!important}
+.filters{gap:8px;flex-wrap:wrap}
+.filters select{min-width:calc(50% - 4px);font-family:"Lilita One",sans-serif!important;letter-spacing:0;font-size:15px!important;padding:10px 26px 10px 12px!important;text-overflow:ellipsis;background-position:right 4px center}
 .fcard-1{animation:float 3s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-3px)}}
 .group-card .matches{margin:0 10px!important}
