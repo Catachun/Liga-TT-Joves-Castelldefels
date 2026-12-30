@@ -53,7 +53,8 @@ label{color:var(--muted)}
 .jornada-name{font-family:"Lilita One",sans-serif;font-size:19px;text-shadow:0 2px 0 #000;flex:1 1 100%}
 .jornada-date{color:var(--yellow);font-family:"Lilita One",sans-serif}
 .jornada-status{font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;border:2px solid #000;background:#5a1f96}
-.status-inscripcio{background:#2fb85e!important}.status-tancada{background:#6c7580!important}
+.jornada-status{color:#fff!important;letter-spacing:.4px}
+.status-inscripcio{background:#2fb85e!important;color:#06240f!important;text-shadow:none}.status-tancada{background:#4b5360!important;color:#fff!important}
 .jornada-count{margin-left:auto;font-size:12px;color:var(--muted)}
 
 /* podi de cromos */
