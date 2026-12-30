@@ -44,6 +44,7 @@ import {
   groupComplete,
   buildLevelGroups,
   buildBracket,
+  balanceBrackets,
   propagateBracket,
   bracketRoundName,
   generateSwissRound,
@@ -1279,11 +1280,12 @@ export function JornadaDetail({ jornada, player, players, admin, onBack }) {
         (r < Math.ceil(s.length / 2) ? gold : silver).push(s[r].playerId);
       });
     }
+    const bal = balanceBrackets(gold, silver);
     try {
       await adminWrite(admin, [opUpd(`jornadas/${jornada.id}`, {
         status: "eliminatories",
-        bracketGold: buildBracket(gold),
-        bracketSilver: buildBracket(silver) || null,
+        bracketGold: buildBracket(bal.gold),
+        bracketSilver: buildBracket(bal.silver) || null,
       })]);
     } catch (e) { alert(e?.message || e); }
   };
@@ -1326,7 +1328,7 @@ export function JornadaDetail({ jornada, player, players, admin, onBack }) {
       const hist = p.matchHistory || [];
       if (hist.some((h) => h.jornadaId !== jornada.id)) { skipped.push(p.name); return p; }
       const start = hist.length ? hist[0].eloBefore ?? ELO_START : (p.elo ?? ELO_START);
-      return { ...p, elo: start, peakElo: start, played: 0, wins: 0, losses: 0, matchHistory: [], opponents: [], earnedBadges: [], refereed: 0, podiums: 0, goldTitles: 0, silverTitles: 0, founder: false };
+      return { ...p, elo: start, peakElo: start, played: 0, wins: 0, losses: 0, matchHistory: [], opponents: [], earnedBadges: [], refereed: 0, podiums: 0, goldTitles: 0, silverTitles: 0, groupFirsts: 0, founder: false };
     });
     const res = applyJornadaResults(jornada, base);
     const lines = Object.entries(res.updates)

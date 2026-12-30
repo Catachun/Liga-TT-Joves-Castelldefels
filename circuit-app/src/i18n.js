@@ -245,6 +245,8 @@ export const TRANSLATIONS = {
     badge_champ_gold_desc: "Guanya el Quadre Or d'una jornada.",
     badge_champ_silver_name: "Campió de Plata",
     badge_champ_silver_desc: "Guanya el Quadre Plata d'una jornada.",
+    badge_group_first_name: "Primer de grup",
+    badge_group_first_desc: "Acaba primer del teu grup en una jornada de grups i quadres. +2 d'ELO cada vegada.",
     badges_ref_title: "Insígnies i punts",
     badges_ref_desc:
       "Cada insígnia, en aconseguir-se per primera vegada, suma automàticament punts extra d'ELO. Es reinicien cada temporada, així que es poden tornar a aconseguir.",
@@ -735,6 +737,8 @@ export const TRANSLATIONS = {
     badge_champ_gold_desc: "Gana el Cuadro Oro de una jornada.",
     badge_champ_silver_name: "Campeón de Plata",
     badge_champ_silver_desc: "Gana el Cuadro Plata de una jornada.",
+    badge_group_first_name: "Primero de grupo",
+    badge_group_first_desc: "Acaba primero de tu grupo en una jornada de grupos y cuadros. +2 de ELO cada vez.",
     badges_ref_title: "Insignias y puntos",
     badges_ref_desc:
       "Cada insignia, al conseguirse por primera vez, suma automáticamente puntos extra de ELO. Se reinician cada temporada, así que se pueden volver a conseguir.",
@@ -1224,6 +1228,8 @@ export const TRANSLATIONS = {
     badge_champ_gold_desc: "Win a session's Gold Bracket.",
     badge_champ_silver_name: "Silver Champion",
     badge_champ_silver_desc: "Win a session's Silver Bracket.",
+    badge_group_first_name: "Group winner",
+    badge_group_first_desc: "Finish first in your group in a groups + brackets session. +2 ELO every time.",
     badges_ref_title: "Badges and points",
     badges_ref_desc:
       "Each badge, the first time you earn it, automatically adds bonus ELO points. They reset every season, so they can be earned again.",

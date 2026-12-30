@@ -313,6 +313,24 @@ function seedOrder(size) {
   return arr;
 }
 
+// Ajusta el tamaño de Or/Plata perquè hi hagi com menys byes possibles (un bye = un partit
+// menys per sumar ELO). Mou com a màxim `maxShift` jugadors al voltant del tall:
+// els últims d'Or baixen a Plata (com a primers caps de sèrie) o els primers de Plata pugen a Or.
+export function balanceBrackets(gold, silver, maxShift = 2) {
+  const pow = (n) => { let p = 2; while (p < n) p *= 2; return p; };
+  const byes = (n) => (n < 2 ? 0 : pow(n) - n);
+  const N = gold.length + silver.length, g0 = gold.length;
+  let best = { G: g0, cost: byes(g0) + byes(silver.length), dist: 0 };
+  for (let G = Math.max(2, g0 - maxShift); G <= g0 + maxShift; G++) {
+    const S = N - G;
+    if (S < (N >= 8 ? 4 : 2) || G < S) continue;
+    const cost = byes(G) + byes(S), dist = Math.abs(G - g0);
+    if (cost < best.cost || (cost === best.cost && dist < best.dist)) best = { G, cost, dist };
+  }
+  const all = [...gold, ...silver]; // Or en ordre de sèrie, després Plata en ordre de sèrie
+  return { gold: all.slice(0, best.G), silver: all.slice(best.G), byes: best.cost, moved: Math.abs(best.G - g0) };
+}
+
 // playerIds in seed order (best first). Returns { rounds: [[match]] } or null if < 2 players.
 export function buildBracket(playerIds) {
   if (!playerIds || playerIds.length < 2) return null;
@@ -439,7 +457,7 @@ export function applyJornadaResults(jornada, players, opts = {}) {
         wins: p.wins || 0, losses: p.losses || 0,
         matchHistory: [...(p.matchHistory || [])], opponents: [...(p.opponents || [])],
         earnedBadges: [...(p.earnedBadges || [])], startElo: p.elo ?? ELO_START, touched: false,
-        refereed: p.refereed || 0, podiums: p.podiums || 0, goldTitles: p.goldTitles || 0, silverTitles: p.silverTitles || 0, founder: !!p.founder,
+        refereed: p.refereed || 0, podiums: p.podiums || 0, goldTitles: p.goldTitles || 0, silverTitles: p.silverTitles || 0, groupFirsts: p.groupFirsts || 0, founder: !!p.founder,
       };
     }
     return state[id];
@@ -472,18 +490,25 @@ export function applyJornadaResults(jornada, players, opts = {}) {
   [pod?.gold?.first, pod?.gold?.second, pod?.gold?.third].filter(Boolean).forEach((id) => { if (state[id]) state[id].podiums++; });
   if (pod?.gold?.first && state[pod.gold.first]) state[pod.gold.first].goldTitles++;
   if (silverFinal?.winner && state[silverFinal.winner]) state[silverFinal.winner].silverTitles++;
+  // Premi "Primer de grup": només en jornades de grups + quadres; +GROUP_FIRST_BONUS d'ELO cada vegada
+  if (jornada.bracketGold && !(jornada.swissRounds || []).length && !(jornada.groupsR2 || []).length) {
+    (jornada.groups || []).forEach((g) => {
+      const top = groupStandings(g)[0]?.playerId;
+      if (top && state[top]) { state[top].groupFirsts++; if (!opts.noBadges) state[top].elo += GROUP_FIRST_BONUS; }
+    });
+  }
   Object.entries(state).forEach(([id, st]) => {
     if (!st.touched) return;
     const earned = computeBadges(st);
     const fresh = earned.filter((k) => !st.earnedBadges.includes(k));
-    if (!opts.noBadges) st.elo += Math.min(BADGE_CAP_PER_JORNADA, fresh.reduce((sum, k) => sum + Math.ceil((BADGE_POINTS[k] || 0) / 2), 0));
+    if (!opts.noBadges) st.elo += Math.min(BADGE_CAP_PER_JORNADA, fresh.filter((k) => k !== "group_first").reduce((sum, k) => sum + Math.ceil((BADGE_POINTS[k] || 0) / 2), 0));
     st.peakElo = Math.max(st.peakElo, st.elo);
     const gain = st.elo - st.startElo;
     if (gain > mvpGain) { mvp = id; mvpGain = gain; }
     updates[id] = {
       elo: st.elo, peakElo: st.peakElo, played: st.played, wins: st.wins, losses: st.losses,
       matchHistory: st.matchHistory, opponents: st.opponents, earnedBadges: earned,
-      refereed: st.refereed, podiums: st.podiums, goldTitles: st.goldTitles, silverTitles: st.silverTitles, founder: st.founder,
+      refereed: st.refereed, podiums: st.podiums, goldTitles: st.goldTitles, silverTitles: st.silverTitles, groupFirsts: st.groupFirsts, founder: st.founder,
     };
   });
   return { updates, mvp, mvpGain };
@@ -537,11 +562,13 @@ export const BADGE_ICONS = {
   chest_1: "📦", chest_3: "🎁", chest_5: "🏺", chest_10: "🔮",
   three_crowns: "🔱", comeback: "🔄", suddendeath: "⚡", bagel: "🥯",
   perfect_jornada: "🌟", rocket: "🚀", marathon: "🏃", referee: "⚖️", rival: "🆚",
-  podium: "🏆", champ_gold: "🥇", champ_silver: "🥈",
+  podium: "🏆", champ_gold: "🥇", champ_silver: "🥈", group_first: "🎖️",
 };
 
 // badge bonus is halved and capped per jornada so a first big jornada does not inflate the ranking
 export const BADGE_CAP_PER_JORNADA = 30;
+// Premi per guanyar un grup en una jornada de grups + quadres (sense límit de vegades, no entra al topall d'insígnies)
+export const GROUP_FIRST_BONUS = 2;
 export const BADGE_POINTS = {
   first_win: 5, streak3: 5, streak5: 10, streak10: 20,
   giant: 10, veteran: 10, legend50: 30, six_hundred: 10,
@@ -552,7 +579,7 @@ export const BADGE_POINTS = {
   chest_1: 5, chest_3: 10, chest_5: 15, chest_10: 25,
   three_crowns: 5, comeback: 10, suddendeath: 5, bagel: 5,
   perfect_jornada: 15, rocket: 10, marathon: 10, referee: 10, rival: 5,
-  podium: 10, champ_gold: 25, champ_silver: 15,
+  podium: 10, champ_gold: 25, champ_silver: 15, group_first: 2,
 };
 
 export function computeBadges(player) {
@@ -646,6 +673,7 @@ export function computeBadges(player) {
   if ((player.podiums || 0) >= 1) badges.add("podium");
   if ((player.goldTitles || 0) >= 1) badges.add("champ_gold");
   if ((player.silverTitles || 0) >= 1) badges.add("champ_silver");
+  if ((player.groupFirsts || 0) >= 1) badges.add("group_first");
 
   return Array.from(badges);
 }
