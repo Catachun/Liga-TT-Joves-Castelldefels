@@ -2,7 +2,7 @@
 @font-face{font-family:"Lilita One";src:url("/fonts/lilita-one.woff2") format("woff2");font-display:swap}
 :root{--bg:#1d0a33;--card:#321257;--text:#fff;--muted:#c3a8e6;--ink:#000;--gold1:#ffe46b;--gold2:#e0a800;--edge:#000}
 html{background-color:#1d0a33;min-height:100%}
-body{background:linear-gradient(#4a1a7a,#2a0e47 55%,#1d0a33) fixed #1d0a33;font-family:"DM Sans",sans-serif}
+body{background:linear-gradient(#4a1a7a,#2a0e47 55%,#1d0a33) fixed #1d0a33;font-family:"Lilita One","DM Sans",sans-serif;letter-spacing:.3px}
 h1,h2,h3,h4,.elopill,.pos,.elo{font-family:"Lilita One","Bebas Neue",sans-serif;font-weight:400;letter-spacing:.3px}
 h2{font-size:30px;color:#fff;text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;margin-bottom:14px}
 h3{font-size:22px;color:var(--yellow);text-shadow:0 2px 0 #000}
@@ -151,3 +151,13 @@ input[type=checkbox],input[type=radio]{accent-color:#F5C518;width:20px;height:20
 .welcome-date{font-family:"Lilita One",sans-serif;font-size:24px!important}
 .welcome-spots{font-family:"Lilita One",sans-serif}
 .welcome-card .welcome-what{font-size:16px;color:#fff}
+
+/* Una sola lletra (Lilita One) a tota l'app, com Clash Royale; text llarg i formularis en DM Sans */
+:root{--muted:#cbbfe0}
+input,select,textarea,.normes,.normes li,.consent-row,.hint,.copyright{font-family:"DM Sans",sans-serif;letter-spacing:0}
+.normes,.normes li{font-weight:500;line-height:1.55;color:#f4f1f7}
+.zone-header,.zone-count,.calendar-month,.hof-season,.avatar-fallback,.zone-name{font-family:"Lilita One",sans-serif}
+.muted,.small,.jornada-count,.tag,.stats,.sub,.header .sub{text-shadow:0 1px 0 #000}
+.jornada-count{font-size:14px;color:#fff}
+.header .sub{font-size:14px;color:var(--yellow)}
+.cromo-wrap svg{letter-spacing:.3px}
