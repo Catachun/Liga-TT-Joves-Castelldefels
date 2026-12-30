@@ -57,18 +57,18 @@ export default function Cromo({ player }) {
         <rect y="266" width="340" height="3" fill={vora} />
       </g>
       <path d={FORMA} fill="none" stroke={vora} strokeWidth="9" />
-      {T(72, 124, 60, dalt, elo, { ...mig, fontWeight: 700, textLength: elo >= 1000 ? 72 : 64, lengthAdjust: "spacingAndGlyphs" })}
-      {T(72, 152, 18, dalt, tx.elo, { ...mig, opacity: 0.8 })}
-      {T(72, 176, 20, dalt, t(`division_${div.key}`), mig)}
-      <rect x="44" y="188" width="56" height="40" rx="6" fill="#7B2FBE" />
-      {T(72, 217, 25, "#F5C518", "TTJ", mig)}
+      {T(72, 132, elo >= 1000 ? 70 : 84, dalt, elo, { ...mig, textLength: elo >= 1000 ? 70 : 68, lengthAdjust: "spacingAndGlyphs" })}
+      {T(72, 156, 20, dalt, tx.elo, { ...mig, opacity: 0.8 })}
+      {T(72, 180, 22, dalt, t(`division_${div.key}`), mig)}
+      <rect x="44" y="192" width="56" height="40" rx="6" fill="#7B2FBE" />
+      {T(72, 221, 25, "#F5C518", "TTJ", mig)}
       {resta.length > 0 && T(170, 289, 20, text, prenom, mig)}
       {T(170, 324, gran.length > 16 ? 28 : 38, text, gran, mig)}
       {stats.map(([etiqueta, val], i) => {
-        const x = i % 2 === 0 ? 52 : 184, y = 358 + Math.floor(i / 2) * 27;
-        return <g key={i}>{T(x, y, 16, text, etiqueta)}{T(x + 104, y, 22, text, val, { textAnchor: "end", fontWeight: 700 })}</g>;
+        const x = i % 2 === 0 ? 52 : 184, y = 372 + Math.floor(i / 2) * 27;
+        return <g key={i}>{T(x, y, 21, text, etiqueta)}{T(x + 104, y, 23, text, val, { textAnchor: "end" })}</g>;
       })}
-      <g fontSize="13" fill={text}>
+      <g fontSize="15" fill={text}>
         {jug > 0 ? <>
           <text x="170" y="463" textAnchor="middle">{vic}V · {der}D</text>
           {forma.map((g, i) => <circle key={i} cx={238 + i * 9} cy="459" r="3.5" fill={g ? "#1E8E4A" : "#C0392B"} stroke="#fff" strokeWidth="0.8" />)}
