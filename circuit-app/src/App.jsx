@@ -23,7 +23,7 @@ import { db, storage } from "./firebase";
 import { useLang, LangProvider } from "./i18n";
 import Cromo from "./Cromo";
 import { getFaq, FAQ_TITLE } from "./faq";
-import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, playersWithoutEmail } from "./dedupe";
+import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, playersWithoutEmail, mergePlayerStats } from "./dedupe";
 import { eloSeries, headToHead, summary as statsSummary } from "./stats";
 import { nextFor, nowPlaying, pendingMatches, recentResults, liveJornada } from "./live";
 import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
@@ -2715,10 +2715,10 @@ function PlayerManageRow({ player, players = [], admin, onImpersonate }) {
   const mergeInto = async () => {
     const keeper = players.find((x) => x.id === keepId);
     if (!keeper || keeper.id === player.id) return;
-    const lost = player.played || 0;
+    const merged = mergePlayerStats(keeper, player);
     const msg = `Fusionar "${player.name}" (${player.familyEmail || "sense correu"}) DINS DE "${keeper.name}" (${keeper.familyEmail || "sense correu"}).\n\n` +
-      `Es queda: ${keeper.name} (${Math.round(keeper.elo || ELO_START)} ELO, ${keeper.played || 0} partits).\n` +
-      `S'esborra: ${player.name} (${player.familyEmail || "sense correu"}${lost ? `, ${lost} partits que es perdran` : ""}).\n` +
+      `Es queda: ${keeper.name} amb TOT l'historial sumat: ${merged.played} partits (${merged.wins} V, ${merged.losses} D), ${Math.round(merged.elo)} ELO (abans ${Math.round(keeper.elo || ELO_START)}).\n` +
+      `S'esborra el perfil: ${player.name} (${player.familyEmail || "sense correu"}).\n` +
       (useMyEmail ? `El correu del perfil que es queda passarà a ser ${player.familyEmail}.\n` : "") +
       `\nAixò NO es pot desfer. Continuar?`;
     if (!window.confirm(msg)) return;
@@ -2747,7 +2747,7 @@ function PlayerManageRow({ player, players = [], admin, onImpersonate }) {
         if (upd.waitlist) upd.waitlist = dedupe(upd.waitlist);
         if (Object.keys(upd).length) ops.push(opUpd(`jornadas/${d.id}`, upd));
       }
-      const fill = {};
+      const fill = { ...merged };
       if (!keeper.selfieUrl && player.selfieUrl) fill.selfieUrl = player.selfieUrl;
       if (!keeper.federatNumber && player.federatNumber) { fill.federatNumber = player.federatNumber; fill.federat = true; }
       if (!keeper.club && player.club) fill.club = player.club;

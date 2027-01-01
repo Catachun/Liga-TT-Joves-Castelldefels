@@ -1,3 +1,4 @@
+import { ELO_START, BADGE_POINTS } from "./elo.js";
 // Ayudas para detectar perfiles repetidos o correos parecidos. Funciones puras (se prueban en tests/).
 
 export const normText = (x) => (x || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
@@ -74,4 +75,34 @@ export function duplicateCandidates(players) {
 
 export function playersWithoutEmail(players) {
   return players.filter((p) => p.active !== false && !(p.familyEmail || "").includes("@"));
+}
+
+// Fusiona dos perfils del MATEIX jugador sense perdre res: suma partits, victòries, derrotes, títols
+// i insígnies, i encadena l'historial per dates. L'ELO és additiu: el perfil més antic es queda tal com
+// estava i al final se li suma el que l'altre va guanyar o perdre (sense comptar dues vegades els bonus
+// de les insígnies que tenien tots dos). Funció pura; retorna els camps nous per al perfil que es queda.
+export function mergePlayerStats(a, b) {
+  const first = (p) => (p.matchHistory || [])[0]?.date || "9999";
+  const [early, late] = first(a) <= first(b) ? [a, b] : [b, a];
+  const startOf = (p) => (p.matchHistory || [])[0]?.eloBefore ?? ELO_START;
+  const lateDelta = (late.elo ?? ELO_START) - startOf(late);
+  const shift = (early.elo ?? ELO_START) - startOf(late);
+  const bothBadges = (early.earnedBadges || []).filter((k) => (late.earnedBadges || []).includes(k) && k !== "group_first");
+  const dupBonus = bothBadges.reduce((sum, k) => sum + Math.ceil((BADGE_POINTS[k] || 0) / 2), 0);
+  const elo = Math.round((early.elo ?? ELO_START) + lateDelta - dupBonus);
+  const hist = [
+    ...(early.matchHistory || []),
+    ...(late.matchHistory || []).map((m) => ({ ...m, eloBefore: (m.eloBefore ?? 0) + shift, eloAfter: (m.eloAfter ?? 0) + shift })),
+  ];
+  const sum = (k) => (early[k] || 0) + (late[k] || 0);
+  return {
+    elo,
+    peakElo: Math.max(early.peakElo ?? 0, late.peakElo ?? 0, elo),
+    played: sum("played"), wins: sum("wins"), losses: sum("losses"),
+    matchHistory: hist,
+    opponents: Array.from(new Set([...(early.opponents || []), ...(late.opponents || [])])),
+    earnedBadges: Array.from(new Set([...(early.earnedBadges || []), ...(late.earnedBadges || [])])),
+    refereed: sum("refereed"), podiums: sum("podiums"), goldTitles: sum("goldTitles"), silverTitles: sum("silverTitles"),
+    groupFirsts: sum("groupFirsts"), founder: !!(early.founder || late.founder),
+  };
 }
