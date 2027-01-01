@@ -23,7 +23,7 @@ import { db, storage } from "./firebase";
 import { useLang, LangProvider } from "./i18n";
 import Cromo from "./Cromo";
 import { getFaq, FAQ_TITLE } from "./faq";
-import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, playersWithoutEmail, mergePlayerStats } from "./dedupe";
+import { similarEmailPlayers, maskEmail, normEmail, duplicateCandidates, playersWithoutEmail, mergePlayerStats, similarNamePlayers, searchPlayersByName } from "./dedupe";
 import { eloSeries, headToHead, summary as statsSummary } from "./stats";
 import { nextFor, nowPlaying, pendingMatches, recentResults, liveJornada } from "./live";
 import { adminWrite, upd as opUpd, del as opDel, add as opAdd } from "./adminApi";
@@ -226,6 +226,8 @@ export function LoginScreen({ onLogin, jornadas }) {
   const [allPlayersLogin, setAllPlayersLogin] = useState([]);
   const [hints, setHints] = useState([]);
   const [nameSearch, setNameSearch] = useState("");
+  const [loginSearch, setLoginSearch] = useState("");
+  const [dupMatches, setDupMatches] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const [name, setName] = useState("");
@@ -234,6 +236,13 @@ export function LoginScreen({ onLogin, jornadas }) {
   const [federatNumber, setFederatNumber] = useState("");
   const [noFederat, setNoFederat] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (step !== "name" || allPlayersLogin.length) return;
+    getDocs(collection(db, "players"))
+      .then((snap) => setAllPlayersLogin(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
+      .catch(() => setError(t("err_connection")));
+  }, [step]);
 
   const loadFamily = async () => {
     if (!email.trim()) return;
@@ -273,7 +282,7 @@ export function LoginScreen({ onLogin, jornadas }) {
     onLogin(m);
   };
 
-  const submitNewProfile = async () => {
+  const submitNewProfile = async (skipDupCheck = false) => {
     if (!name.trim() || !email.trim()) {
       setError(t("err_name_email"));
       return;
@@ -289,16 +298,13 @@ export function LoginScreen({ onLogin, jornadas }) {
     setLoading(true);
     setError("");
     try {
-      // warn if someone with the same name already exists (avoid duplicate profiles)
-      const normN = (x) => (x || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const allSnap = await getDocs(collection(db, "players"));
-      const same = allSnap.docs.map((d) => d.data()).filter((p) => p.active !== false && normN(p.name) === normN(name));
-      if (same.length) {
-        const mask = (e) => { const [u, d] = (e || "").split("@"); return u ? `${u[0]}***@${d || ""}` : "—"; };
-        const list = same.map((p) => mask(p.familyEmail)).join(", ");
-        const keepGoing = window.confirm(`Ja hi ha un jugador que es diu «${name.trim()}» (correu: ${list}).\n\nSi és el teu perfil, prem CANCEL·LAR i entra amb aquest correu (a «Ja tinc perfil»).\n\nPrem ACCEPTAR només si és una persona diferent amb el mateix nom.`);
-        if (!keepGoing) { setLoading(false); return; }
+      // avís si ja hi ha un jugador amb un nom igual o molt semblant (evita perfils duplicats)
+      if (!skipDupCheck) {
+        const allSnap = await getDocs(collection(db, "players"));
+        const found = similarNamePlayers(name, allSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        if (found.length) { setDupMatches(found); setLoading(false); return; }
       }
+      setDupMatches([]);
       const selfieUrl = selfie ? await shrinkDataUrl(selfie) : null;
       const newPlayer = {
         name: name.trim(),
@@ -368,8 +374,8 @@ export function LoginScreen({ onLogin, jornadas }) {
             </div>
           )}
           <p className="hint">{t("welcome_steps")}</p>
-          <button onClick={() => { setMode("new"); setStep("email"); }}>{nextJ && canJoinNow ? t("welcome_cta") : t("welcome_no_jornada_cta")}</button>
-          <button className="secondary" onClick={() => { setMode("have"); setStep("email"); }}>{t("welcome_have_profile")}</button>
+          <button onClick={() => { setMode("new"); setStep("name"); }}>{nextJ && canJoinNow ? t("welcome_cta") : t("welcome_no_jornada_cta")}</button>
+          <button className="secondary" onClick={() => { setMode("have"); setStep("name"); }}>{t("welcome_have_profile")}</button>
         </div>
       )}
 
@@ -378,6 +384,38 @@ export function LoginScreen({ onLogin, jornadas }) {
           <h2>{t("done_title", { name: done.player.name })}</h2>
           {nextJ && <p className="welcome-what">{t("done_see_you", { date: nextJDate, start: nextJSchedule.start, venue: nextJVenue.name, price: JORNADA_PRICE })}</p>}
           <button onClick={() => onLogin(done.player)}>{t("done_enter")}</button>
+        </div>
+      )}
+
+      {!done && step === "name" && (
+        <div className="login-step">
+          <h2>{t("login_name_title")}</h2>
+          <input
+            type="text"
+            autoFocus
+            autoComplete="off"
+            placeholder={t("login_name_ph2")}
+            value={loginSearch}
+            onChange={(e) => setLoginSearch(e.target.value)}
+          />
+          {error && <p className="error">{error}</p>}
+          {loginSearch.trim().length >= 2 && (
+            <div className="family-list">
+              {searchPlayersByName(loginSearch, allPlayersLogin).map((m) => (
+                <button key={m.id} className="family-member" disabled={loading} onClick={() => pickMember(m)}>
+                  {(m.selfieUrl || m.photoURL) && <img src={m.selfieUrl || m.photoURL} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+                  <span style={{ flex: 1, textAlign: "left" }}>{m.name}</span>
+                  <small>{m.played ? t("login_name_matches", { n: m.played }) : ""}</small>
+                </button>
+              ))}
+              {!searchPlayersByName(loginSearch, allPlayersLogin).length && allPlayersLogin.length > 0 && (
+                <p className="hint">{t("login_name_none")}</p>
+              )}
+            </div>
+          )}
+          <p className="hint">{t("login_name_hint")}</p>
+          <button className="secondary" onClick={() => setStep("email")}>{t("login_name_use_email")}</button>
+          <button className="secondary" onClick={() => { setMode("new"); setStep("email"); }}>{t("login_name_new")}</button>
         </div>
       )}
 
@@ -473,8 +511,21 @@ export function LoginScreen({ onLogin, jornadas }) {
             type="text"
             placeholder={t("login_name_ph")}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setDupMatches([]); }}
           />
+          {dupMatches.length > 0 && (
+            <div className="notify-banner dup-card">
+              <p className="hint"><strong>{t("dup_title")}</strong></p>
+              {dupMatches.map((m) => (
+                <button key={m.id} className="family-member" disabled={loading} onClick={() => pickMember(m)}>
+                  <span style={{ flex: 1, textAlign: "left" }}>{m.name}</span>
+                  <small>{m.played ? t("login_name_matches", { n: m.played }) : ""}</small>
+                </button>
+              ))}
+              <p className="hint small">{t("dup_yes_hint")}</p>
+              <button className="secondary" disabled={loading} onClick={() => submitNewProfile(true)}>{t("dup_no")}</button>
+            </div>
+          )}
           {canJoinNow && (
             <label className="checkbox-line">
               <input type="checkbox" checked={joinNow} onChange={(e) => setJoinNow(e.target.checked)} />

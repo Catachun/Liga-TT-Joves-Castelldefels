@@ -106,3 +106,32 @@ export function mergePlayerStats(a, b) {
     groupFirsts: sum("groupFirsts"), founder: !!(early.founder || late.founder),
   };
 }
+
+// Perfils actius amb un nom igual o molt semblant al que s'escriu (majúscules, accents i petites errates no compten).
+// "Arnau" avisa d'"ARNAU" i d'"Arnau Guzmán"; l'usuari decideix si és ell o un altre.
+export function similarNamePlayers(typed, players, max = 5) {
+  const want = normText(typed);
+  if (want.length < 2) return [];
+  const wt = want.split(" ");
+  const out = players.filter((p) => {
+    if (p.active === false) return false;
+    const have = normText(p.name);
+    if (!have) return false;
+    if (have === want) return true;
+    const ht = have.split(" ");
+    if (ht[0] === wt[0] && (ht.length === 1 || wt.length === 1)) return true; // mateix nom de pila i un dels dos no té cognom
+    if (Math.min(have.length, want.length) >= 5 && (have.includes(want) || want.includes(have))) return true;
+    return Math.min(have.length, want.length) >= 5 && editDistance(have, want) <= 2;
+  });
+  return out.sort((a, b) => (b.played || 0) - (a.played || 0)).slice(0, max);
+}
+
+// Cerca per nom per entrar: tots els trossos escrits han d'aparèixer al nom (sense accents ni majúscules).
+export function searchPlayersByName(typed, players, max = 6) {
+  const toks = normText(typed).split(" ").filter(Boolean);
+  if (!toks.length || normText(typed).length < 2) return [];
+  return players
+    .filter((p) => p.active !== false && toks.every((tk) => normText(p.name + " " + (p.nickname || "")).includes(tk)))
+    .sort((a, b) => (b.played || 0) - (a.played || 0))
+    .slice(0, max);
+}
